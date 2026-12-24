@@ -1,6 +1,6 @@
 # BubbleEngine
 
-English · [简体中文](README.zh-CN.md)
+English · [简体中文](README.zh-CN.md) · [![Technical report DOI 10.5281/zenodo.25605980](https://zenodo.org/badge/DOI/10.5281/zenodo.25605980.svg)](https://doi.org/10.5281/zenodo.25605980)
 
 **Exploring a new software engineering paradigm for AI-assisted programming**
 
@@ -12,7 +12,7 @@ You ask a coding assistant to add shipping quotes for the West region of a shop.
 
 In this example, the shop adopts a [coverage rule](examples/refunds.json) requiring **a refund test for every quote provider**. The rule stays with the shop when a different developer or assistant takes over. BE flags the missing test for `west.Quote` in the preview and blocks the incomplete change.
 
-[Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Design](engine/docs/model.md) · [Roadmap](#roadmap) · [Releases](https://github.com/0de2Ech0/BubbleEngine/releases)
+[Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Design](engine/docs/model.md) · [Report and citation](#technical-report-and-citation) · [Roadmap](#roadmap) · [Releases](https://github.com/0de2Ech0/BubbleEngine/releases)
 
 ## One implementation, three regions. Who decides what changes?
 
@@ -114,6 +114,16 @@ This Atlas view from an earlier run shows which packages a change affects and ho
 | Tests, runtime policies and supported features | [Parcel shop](samples/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
 | Drafts, permissions and reviews | [CLI](engine/docs/cli.md) · [Atlas and Guard](docs/工具协议.md) |
 | Hosts and build targets | [Windows and Linux](samples/platform/README.md) |
+
+## Technical report and citation
+
+The [technical report](https://doi.org/10.5281/zenodo.25605980) compares two shop configurations whose exported Go projects matched byte for byte across all 17 files. When we previewed adding West alone, only the shop with the coverage rule flagged the missing refund test. To repeat the comparison, use [BubbleEngine v0.6.0-beta.1](https://github.com/0de2Ech0/BubbleEngine/tree/v0.6.0-beta.1).
+
+[English PDF](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-en.pdf?download=1) · [中文 PDF](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-zh.pdf?download=1) · [Evidence and verification scripts (ZIP)](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-evidence.zip?download=1) · [Download BibTeX](https://zenodo.org/records/25605980/export/bibtex)
+
+**Cite the report (APA)**
+
+Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for the Era of AI-Assisted Programming — Starting with a Missing Refund Test* (Version 1.0). Zenodo. <https://doi.org/10.5281/zenodo.25605980>
 
 ## Roadmap
 

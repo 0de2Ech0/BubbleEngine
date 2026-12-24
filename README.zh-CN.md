@@ -1,6 +1,6 @@
 # BubbleEngine
 
-简体中文 · [English](README.md)
+简体中文 · [English](README.md) · [![技术报告 DOI 10.5281/zenodo.25605980](https://zenodo.org/badge/DOI/10.5281/zenodo.25605980.svg)](https://doi.org/10.5281/zenodo.25605980)
 
 **面向 AI 编程时代的软件工程新范式探索**
 
@@ -12,7 +12,7 @@ BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码
 
 在这个样例里，商店[明确要求](examples/refunds.json)**每个报价位置都必须有退款测试**。只要商店保留这条规则，即使换了开发者或 AI 助手，BE 也会在预览中指出 `west.Quote` 缺了哪项测试，并拒绝让这份不完整的修改生效。
 
-[运行退款演示](#运行退款演示) · [只用 Go 动手试](#只用-go-动手试) · [设计与实现](engine/docs/model.md) · [后续计划](#后续计划) · [发行版本](https://github.com/0de2Ech0/BubbleEngine/releases)
+[运行退款演示](#运行退款演示) · [只用 Go 动手试](#只用-go-动手试) · [设计与实现](engine/docs/model.md) · [技术报告与引用](#技术报告与引用) · [后续计划](#后续计划) · [发行版本](https://github.com/0de2Ech0/BubbleEngine/releases)
 
 ## 一份实现，三个地区，谁决定改动能否生效？
 
@@ -101,6 +101,16 @@ python examples/demo.py engine ../be-engine
 | 测试、运行期策略及支持范围 | [包裹商店](samples/freight/README.md) · [契约与检查](engine/docs/checks.md) |
 | 草稿、权限和审阅 | [命令说明](engine/docs/cli.md) · [Atlas 与 Guard](docs/工具协议.md) |
 | 宿主与目标平台 | [Windows 与 Linux](samples/platform/README.md) |
+
+## 技术报告与引用
+
+[技术报告](https://doi.org/10.5281/zenodo.25605980)对比了两种商店配置。两者导出的 Go 工程中，17 个文件逐字节相同。单独预览增设西区的修改时，只有设置了覆盖规则的商店指出了遗漏的退款测试。复现这组对照实验请使用 [BubbleEngine v0.6.0-beta.1](https://github.com/0de2Ech0/BubbleEngine/tree/v0.6.0-beta.1)。
+
+[中文 PDF](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-zh.pdf?download=1) · [English PDF](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-en.pdf?download=1) · [实验证据与验证脚本（ZIP）](https://zenodo.org/records/25605980/files/BubbleEngine-TR1-v1.0-evidence.zip?download=1) · [下载 BibTeX](https://zenodo.org/records/25605980/export/bibtex)
+
+**引用本报告（APA）**
+
+Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for the Era of AI-Assisted Programming — Starting with a Missing Refund Test* (Version 1.0). Zenodo. <https://doi.org/10.5281/zenodo.25605980>
 
 ## 后续计划
 
