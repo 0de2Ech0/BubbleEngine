@@ -1,0 +1,234 @@
+package verify
+
+import (
+	"bytes"
+	"fmt"
+	"slices"
+	"strings"
+
+	"example.org/bubbleengine/internal/emit"
+	"example.org/bubbleengine/internal/model"
+)
+
+const (
+	buildID      = "@build"
+	buildSuccess = "go build ./... exited 0"
+)
+
+type Options struct {
+	Scope []string
+	Force bool
+	Mode  string
+}
+
+type Plan struct {
+	Report   Verification
+	Env      Environment
+	view     emit.View
+	idx      Index
+	options  Options
+	buildKey string
+	want     map[string][]string
+	run      []string
+	prior    map[string]*proof
+}
+
+func matches(dir string, targets []string) bool {
+	for _, target := range targets {
+		if target == "./..." {
+			return true
+		}
+		prefix, subtree := strings.CutSuffix(strings.TrimPrefix(target, "./"), "/...")
+		if dir == prefix || subtree && strings.HasPrefix(dir, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// Prepare separates obligations from impact. An unaffected unit without
+// adequate proof can still be mandatory, and must be run.
+func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
+	if idx.target != v.Target || e.Platform != "" && e.Platform != string(v.Target) {
+		return nil, fmt.Errorf("target mismatch between files %q, index %q and toolchain %q", v.Target, idx.target, e.Platform)
+	}
+	if o.Mode == "" {
+		o.Mode = "all"
+	}
+	if o.Mode != "all" && o.Mode != "external" && o.Mode != "internal" {
+		return nil, fmt.Errorf("invalid test mode %q", o.Mode)
+	}
+	var targets []string
+	for _, at := range o.Scope {
+		list, err := Targets(v, at)
+		if err != nil {
+			return nil, err
+		}
+		targets = append(targets, list...)
+	}
+	plan := &Plan{view: v, idx: idx, Env: e, options: o, want: map[string][]string{}}
+	report := &plan.Report
+	if v.Root != nil {
+		report.Root = v.Root.Ref
+	}
+	report.Scope = o.Scope
+	report.Environment = e.ID
+	report.Mode = o.Mode
+	report.CompilerCache = "Go build cache enabled, test result cache disabled (-count=1)"
+	report.Units = map[string]Decision{}
+	plan.buildKey = model.Digest(model.Encode([]string{idx.Build, e.ID, emit.ModuleMode(v), "build"}))
+	for _, id := range model.Keys(idx.Units) {
+		unit := idx.Units[id]
+		all, err := requirements(v, idx, id, "all")
+		if err != nil {
+			return nil, err
+		}
+		if !matches(unit.Dir, targets) {
+			report.NotRun = append(report.NotRun, all...)
+			continue
+		}
+		wanted := all
+		if o.Mode != "all" {
+			wanted, err = requirements(v, idx, id, o.Mode)
+			if err != nil {
+				return nil, err
+			}
+			for _, name := range all {
+				if !slices.Contains(wanted, name) {
+					report.NotRun = append(report.NotRun, name)
+				}
+			}
+			if len(wanted) == 0 {
+				continue
+			}
+		}
+		plan.want[id] = wanted
+		report.Required = append(report.Required, wanted...)
+	}
+	if len(plan.want) == 0 && o.Mode == "all" {
+		return nil, fmt.Errorf("no verifiable Go package in %v", o.Scope)
+	}
+	return plan, nil
+}
+
+// Decide is called once inside the reservation. Return exactly the records
+// to invalidate before we release the lock and start fresh processes.
+func (p *Plan) Decide(held map[string][]byte) []string {
+	report := &p.Report
+	var retire []string
+	if bytes.Equal(p.lookup(buildID, p.buildKey, held[buildID]), pack(p.buildKey, []byte(buildSuccess))) {
+		report.Build = "reused"
+	} else {
+		report.Build = "required"
+		retire = append(retire, buildID)
+	}
+	// An earlier build can still name packages missing from the current
+	// selection (e.g. a split component on a backstep). Keep room for
+	// one sibling set on a hit. A fresh build or excess names prunes it.
+	if p.options.Mode == "all" && slices.Contains(p.options.Scope, ".") {
+		retire = append(retire, p.obsolete(held)...)
+	}
+	for _, id := range model.Keys(p.want) {
+		unit := p.idx.Units[id]
+		d := Decision{Slot: unit.Owner, Version: unit.Version, Inputs: testKey(unit, p.Env.ID, p.options.Mode)}
+		switch {
+		case p.options.Force:
+			d.Reason = "forced"
+		case p.options.Mode != "all":
+			d.Reason = "filtered checks require fresh events"
+		case len(held[id]) == 0:
+			d.Reason = "no evidence"
+		default:
+			if reason := unstable(p.idx, id); reason != "" {
+				d.Reason = reason
+				break
+			}
+			candidate := p.lookup(id, d.Inputs, held[id])
+			if events, ok := replay(candidate, d.Inputs, id, p.want[id]); ok {
+				d.Reason = "matching evidence"
+				d.Evidence = model.Digest(candidate)
+				report.Reused = append(report.Reused, events.Passed...)
+				report.Unconfigured = append(report.Unconfigured, events.Unconfigured...)
+			} else {
+				d.Reason = "different inputs or invalid events"
+			}
+		}
+		if d.Evidence == "" {
+			retire = append(retire, id)
+			p.run = append(p.run, id)
+		}
+		report.Units[id] = d
+	}
+	return retire
+}
+
+func (p *Plan) obsolete(held map[string][]byte) []string {
+	// A standalone verifier only sees its own synthetic project.
+	project := false
+	for _, u := range p.idx.Units {
+		if !strings.HasPrefix(u.Owner, "@") {
+			project = true
+			break
+		}
+	}
+	if !project {
+		return nil
+	}
+	var missing []string
+	for _, id := range model.Keys(held) {
+		if id != buildID && p.idx.Units[id] == nil {
+			missing = append(missing, id)
+		}
+	}
+	if p.Report.Build == "reused" && len(missing) <= len(p.idx.Units) {
+		return nil
+	}
+	return missing
+}
+
+type Outcome struct {
+	emit.Claim
+	Result string `json:"result"`
+}
+
+func (p *Plan) assignClaims() {
+	r := &p.Report
+	for _, claim := range p.view.Claims {
+		id := claim.Test
+		status := "blocked"
+		switch {
+		case !slices.Contains(r.Required, id) || p.options.Mode != "all" && p.options.Mode != claim.Scope:
+			status = "outside selection"
+		case slices.Contains(r.Passed, id):
+			status = "pass"
+		case slices.Contains(r.Reused, id):
+			status = "reused"
+		case slices.Contains(r.Failed, id):
+			status = "fail"
+		case slices.Contains(r.Skipped, id):
+			status = "skip"
+		}
+		r.Claims = append(r.Claims, Outcome{claim, status})
+	}
+}
+
+// Forecast does not reserve a ticket, execute code or promote any result.
+type Forecast struct {
+	Build       string              `json:"build"`
+	Units       map[string]Decision `json:"units"`
+	Required    []string            `json:"required"`
+	WouldRun    []string            `json:"wouldRun"`
+	Reusable    []string            `json:"reusable"`
+	NotRun      []string            `json:"notRun"`
+	Environment string              `json:"environment"`
+}
+
+func (p *Plan) Forecast(held map[string][]byte) Forecast {
+	p.Decide(held)
+	var run []string
+	for _, id := range p.run {
+		run = append(run, p.want[id]...)
+	}
+	r := p.Report
+	return Forecast{r.Build, r.Units, r.Required, run, r.Reused, r.NotRun, r.Environment}
+}

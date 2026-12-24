@@ -1,0 +1,237 @@
+{
+  "root": "shop",
+  "assets": [
+    {
+      "id": "shop",
+      "source": "module",
+      "doc": "A two-region parcel shop",
+      "slots": [
+        {
+          "id": "domain",
+          "ref": "domain"
+        },
+        {
+          "id": "north",
+          "ref": "carrier",
+          "open": true
+        },
+        {
+          "id": "south",
+          "ref": "carrier",
+          "open": true
+        },
+        {
+          "id": "checkout",
+          "ref": "checkout"
+        },
+        {
+          "id": "app",
+          "ref": "app",
+          "dir": "cmd/shop"
+        }
+      ],
+      "bindings": [
+        {
+          "id": "north_items",
+          "target": "north.Quote",
+          "timing": "run",
+          "phase": "before",
+          "check": "minimum/1",
+          "probe": "cases",
+          "want": 1
+        },
+        {
+          "id": "north_fee",
+          "target": "north.Quote",
+          "timing": "run",
+          "phase": "after",
+          "check": "minimum/1",
+          "probe": "cases"
+        },
+        {
+          "id": "north_held",
+          "target": "north.Quote",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "cause/1"
+        },
+        {
+          "id": "north_price",
+          "target": "north.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 1,
+          "want": 535
+        },
+        {
+          "id": "north_partial",
+          "target": "north.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 3,
+          "want": 535
+        },
+        {
+          "id": "north_refund",
+          "target": "north.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 4,
+          "want": 0
+        },
+        {
+          "id": "south_items",
+          "target": "south.Quote",
+          "timing": "run",
+          "phase": "before",
+          "check": "minimum/1",
+          "probe": "cases",
+          "want": 1
+        },
+        {
+          "id": "south_fee",
+          "target": "south.Quote",
+          "timing": "run",
+          "phase": "after",
+          "check": "minimum/1",
+          "probe": "cases"
+        },
+        {
+          "id": "south_held",
+          "target": "south.Quote",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "cause/1"
+        },
+        {
+          "id": "south_price",
+          "target": "south.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 2,
+          "want": 935
+        },
+        {
+          "id": "south_partial",
+          "target": "south.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 3,
+          "want": 535
+        },
+        {
+          "id": "south_refund",
+          "target": "south.Quote",
+          "timing": "test",
+          "probe": "cases",
+          "check": "receipt",
+          "input": 4,
+          "want": 0
+        }
+      ]
+    },
+    {
+      "id": "carrier",
+      "go": "carrier",
+      "source": "carrier",
+      "ports": [
+        {
+          "id": "Quote",
+          "dir": "give",
+          "sig": "func(d.Order, d.Zone) (d.Charge, d.Breakdown, error)",
+          "imports": {
+            "d": "example.org/parcels/domain"
+          },
+          "impl": "quote"
+        },
+        {
+          "id": "Dispatchable",
+          "dir": "give",
+          "sig": "func([]d.Parcel) bool",
+          "imports": {
+            "d": "example.org/parcels/domain"
+          }
+        }
+      ],
+      "effect": "unknown"
+    },
+    {
+      "id": "domain",
+      "go": "domain",
+      "source": "domain",
+      "effect": "pure"
+    },
+    {
+      "id": "checkout",
+      "go": "checkout",
+      "source": "checkout"
+    },
+    {
+      "id": "app",
+      "go": "main",
+      "source": "shop",
+      "effect": "unknown"
+    },
+    {
+      "id": "cases",
+      "go": "cases",
+      "source": "cases"
+    },
+    {
+      "id": "receipt",
+      "go": "receipt",
+      "source": "receipt",
+      "effect": "pure",
+      "ports": [
+        {
+          "id": "Verify",
+          "dir": "verify",
+          "sig": "func(int, map[string]int, int) (bool, error)"
+        }
+      ],
+      "examples": [
+        {
+          "input": 1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 535,
+          "verdict": "pass"
+        },
+        {
+          "input": 1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 935,
+          "verdict": "reject"
+        },
+        {
+          "input": -1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 535,
+          "verdict": "error"
+        }
+      ]
+    }
+  ]
+}

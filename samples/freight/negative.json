@@ -1,0 +1,13 @@
+{
+  "id": "negative_example",
+  "target": "self",
+  "timing": "architecture",
+  "check": "coverage@424a17bd920fd3e2ff60953e0a72cc86ffcc420e089fb2a7b7165ec6450b1990",
+  "with": {
+    "offer": "Quote",
+    "case": "4",
+    "want": "0",
+    "check": "receipt@5a3684d38b8db27daccf45809dd94eea165fa8670e7ec6bd9fb0cd77f6284b48",
+    "probe": "cases@0165b78d0d4cb0e64d9923aee9f0f9579d06bcaac30dc2ddfe8ab542e33582b8"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "minimum_fee",
+  "target": "south.Rate",
+  "timing": "run",
+  "phase": "after",
+  "check": "minimum/1",
+  "want": 25,
+  "with": {
+    "order": "20"
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "root": "market",
+  "assets": [
+    {
+      "id": "domain",
+      "source": "domain",
+      "go": "domain",
+      "doc": "Public domain failures, independent of the provider."
+    },
+    {
+      "id": "watch",
+      "go": "watch",
+      "source": "watch",
+      "doc": "Explicit diagnostics and a weight observation."
+    },
+    {
+      "id": "carrier",
+      "go": "carrier",
+      "source": "carrier",
+      "effect": "read",
+      "doc": "Tariffs are safe to repeat on a public busy result.",
+      "ports": [
+        {
+          "id": "Rate",
+          "dir": "give",
+          "sig": "func(int, int) (int, error)",
+          "impl": "rate",
+          "failures": [
+            {
+              "id": "busy",
+              "code": "example.org/rates/domain.Busy",
+              "repeatSafe": true,
+              "maxAttempts": 3,
+              "mayRecover": true
+            },
+            {
+              "id": "no_route",
+              "code": "example.org/rates/domain.NoRoute"
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "id": "enter",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "before",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "region",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "before",
+          "check": "minimum/1",
+          "with": {
+            "order": "20"
+          }
+        },
+        {
+          "id": "weight",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "before",
+          "check": "minimum/1",
+          "want": 1,
+          "probe": "watch",
+          "with": {
+            "order": "30"
+          }
+        },
+        {
+          "id": "observe",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "nonnegative",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "after",
+          "check": "minimum/1",
+          "with": {
+            "order": "20"
+          }
+        },
+        {
+          "id": "result",
+          "target": "self.Rate",
+          "timing": "run",
+          "phase": "after",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "go": "cache",
+      "source": "cache",
+      "doc": "Reuse a previously verified rate. An expired entry lets the caller try a default.",
+      "ports": [
+        {
+          "id": "Last",
+          "dir": "give",
+          "sig": "func(int, int) (int, error)",
+          "failures": [
+            {
+              "id": "expired",
+              "code": "example.org/rates/domain.Expired",
+              "mayRecover": true
+            },
+            {
+              "id": "no_route",
+              "code": "example.org/rates/domain.NoRoute"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "counter",
+      "go": "counter",
+      "source": "counter",
+      "doc": "Two locations of the same asset.",
+      "ports": [
+        {
+          "id": "North",
+          "dir": "need",
+          "sig": "func(int, int) (int, error)"
+        },
+        {
+          "id": "South",
+          "dir": "need",
+          "sig": "func(int, int) (int, error)"
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "go": "main",
+      "source": "shop",
+      "doc": "Run both quotes."
+    },
+    {
+      "id": "market",
+      "source": "project",
+      "doc": "The northern store has an explicit fallback. The southern store propagates.",
+      "slots": [
+        {
+          "id": "domain",
+          "ref": "domain"
+        },
+        {
+          "id": "north",
+          "ref": "carrier"
+        },
+        {
+          "id": "south",
+          "ref": "carrier"
+        },
+        {
+          "id": "cache",
+          "ref": "cache"
+        },
+        {
+          "id": "counter",
+          "ref": "counter"
+        },
+        {
+          "id": "shop",
+          "ref": "shop",
+          "dir": "cmd/shop"
+        }
+      ],
+      "links": [
+        {
+          "need": "counter.North",
+          "give": "north.Rate"
+        },
+        {
+          "need": "counter.South",
+          "give": "south.Rate"
+        }
+      ],
+      "bindings": [
+        {
+          "id": "north_before",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "before",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "north_observe",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "again",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "retry/1",
+          "with": {
+            "order": "20",
+            "when": "busy",
+            "maxAttempts": "2"
+          },
+          "probe": "watch"
+        },
+        {
+          "id": "cached",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "recover/1",
+          "with": {
+            "order": "30",
+            "when": "busy",
+            "use": "cache.Last",
+            "continueOn": "expired"
+          },
+          "probe": "watch"
+        },
+        {
+          "id": "flat",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "default/1",
+          "want": 17,
+          "with": {
+            "order": "40",
+            "when": "busy"
+          },
+          "probe": "watch"
+        },
+        {
+          "id": "north_after",
+          "target": "north.Rate",
+          "timing": "run",
+          "phase": "after",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "south_before",
+          "target": "south.Rate",
+          "timing": "run",
+          "phase": "before",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "south_observe",
+          "target": "south.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        },
+        {
+          "id": "keep",
+          "target": "south.Rate",
+          "timing": "run",
+          "phase": "on_failure",
+          "check": "propagate/1",
+          "with": {
+            "order": "20",
+            "when": "busy"
+          },
+          "probe": "watch"
+        },
+        {
+          "id": "south_after",
+          "target": "south.Rate",
+          "timing": "run",
+          "phase": "after",
+          "check": "observe/1",
+          "probe": "watch",
+          "with": {
+            "order": "10"
+          }
+        }
+      ]
+    }
+  ]
+}

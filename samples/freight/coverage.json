@@ -1,0 +1,31 @@
+{
+  "root": "coverage",
+  "assets": [
+    {
+      "id": "coverage",
+      "doc": "Every matching offer has an exact consumer-owned test in the selected subtree.",
+      "effect": "pure",
+      "assertions": [
+        {
+          "version": 1,
+          "for": {
+            "kind": "port",
+            "direction": "give",
+            "port": "$offer"
+          },
+          "require": {
+            "kind": "binding",
+            "port": "=port",
+            "at": "=at",
+            "owner": "@owner",
+            "timing": "test",
+            "check": "$check",
+            "probe": "$probe",
+            "input": "$case",
+            "want": "$want"
+          }
+        }
+      ]
+    }
+  ]
+}

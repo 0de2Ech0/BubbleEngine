@@ -1,0 +1,31 @@
+{
+  "root": "floor",
+  "assets": [
+    {
+      "id": "floor",
+      "doc": "The shop must attach its own minimum after a successful rate.",
+      "effect": "pure",
+      "assertions": [
+        {
+          "version": 1,
+          "for": {
+            "kind": "port",
+            "at": "$region",
+            "port": "Rate",
+            "direction": "give"
+          },
+          "require": {
+            "kind": "binding",
+            "at": "=at",
+            "port": "=port",
+            "owner": "@owner",
+            "timing": "run",
+            "phase": "after",
+            "check": "minimum/1",
+            "want": "$cents"
+          }
+        }
+      ]
+    }
+  ]
+}

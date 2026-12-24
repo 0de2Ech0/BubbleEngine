@@ -1,0 +1,90 @@
+{
+  "root": "carrier",
+  "assets": [
+    {
+      "id": "carrier",
+      "ports": [
+        {
+          "id": "Quote",
+          "dir": "give",
+          "sig": "func(d.Order, d.Zone) (d.Charge, d.Breakdown, error)",
+          "imports": {
+            "d": "example.org/parcels/domain"
+          }
+        },
+        {
+          "id": "Dispatchable",
+          "dir": "give",
+          "sig": "func([]d.Parcel) bool",
+          "imports": {
+            "d": "example.org/parcels/domain"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "screen",
+          "ref": "screen"
+        },
+        {
+          "id": "tariff",
+          "ref": "tariff"
+        }
+      ],
+      "links": [
+        {
+          "need": "self.Quote",
+          "give": "tariff.Calculate"
+        },
+        {
+          "need": "self.Dispatchable",
+          "give": "screen.Dispatchable"
+        },
+        {
+          "need": "tariff.Allowed",
+          "give": "screen.Dispatchable"
+        }
+      ]
+    },
+    {
+      "id": "tariff",
+      "go": "tariff",
+      "source": "tariff",
+      "ports": [
+        {
+          "id": "Calculate",
+          "dir": "give",
+          "sig": "func(dest.Order, dest.Zone) (dest.Charge, dest.Breakdown, error)",
+          "imports": {
+            "dest": "example.org/parcels/domain"
+          }
+        },
+        {
+          "id": "Allowed",
+          "dir": "need",
+          "sig": "func([]parcel.Parcel) bool",
+          "imports": {
+            "parcel": "example.org/parcels/domain"
+          }
+        }
+      ],
+      "effect": "unknown"
+    },
+    {
+      "id": "screen",
+      "go": "screen",
+      "source": "screen",
+      "ports": [
+        {
+          "id": "Dispatchable",
+          "dir": "give",
+          "sig": "func([]items.Parcel) bool",
+          "imports": {
+            "items": "example.org/parcels/domain"
+          }
+        }
+      ],
+      "effect": "pure"
+    }
+  ]
+}

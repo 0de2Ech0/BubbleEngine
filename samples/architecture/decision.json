@@ -1,0 +1,67 @@
+{
+  "root": "independent",
+  "assets": [
+    {
+      "id": "independent",
+      "effect": "pure",
+      "doc": "Keep compatibility decisions independent of Go syntax, type analysis and process execution.",
+      "assertions": [
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/format"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/ast"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/parser"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/types"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/token"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/build"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"os/exec"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/importer"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/printer"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/scanner"}
+        },
+        {
+          "version": 1,
+          "for": {"kind":"position","at":"$position","implementation":"go"},
+          "forbid": {"kind":"dependency","at":"=at","mode":"production","path":"go/doc"}
+        }
+      ]
+    }
+  ]
+}

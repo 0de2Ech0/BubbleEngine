@@ -1,0 +1,57 @@
+{
+  "root": "settlement",
+  "assets": [
+    {
+      "id": "ledger",
+      "go": "ledger",
+      "source": "ledger",
+      "effect": "pure",
+      "ports": [
+        {
+          "id": "Total",
+          "dir": "give",
+          "sig": "func(int, int) int"
+        }
+      ]
+    },
+    {
+      "id": "reports",
+      "go": "reports",
+      "doc": "Create a single new .txt file under the operator's chosen directory.",
+      "effect": "report",
+      "ports": [
+        {
+          "id": "WriteReport",
+          "dir": "give",
+          "sig": "func(string, string, string) error",
+          "impl": "report/1"
+        }
+      ]
+    },
+    {
+      "id": "command",
+      "go": "main",
+      "source": "command",
+      "doc": "Trusted host. First argument grants this invocation access to the directory."
+    },
+    {
+      "id": "settlement",
+      "source": "project",
+      "slots": [
+        {
+          "id": "ledger",
+          "ref": "ledger"
+        },
+        {
+          "id": "reports",
+          "ref": "reports"
+        },
+        {
+          "id": "command",
+          "ref": "command",
+          "dir": "cmd/settle"
+        }
+      ]
+    }
+  ]
+}

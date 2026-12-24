@@ -1,0 +1,65 @@
+{
+  "root": "shop",
+  "assets": [
+    {
+      "id": "shop",
+      "source": "root",
+      "slots": [
+        {
+          "id": "zone",
+          "ref": "zone"
+        },
+        {
+          "id": "price",
+          "ref": "price"
+        },
+        {
+          "id": "invoice",
+          "ref": "invoice",
+          "dir": "cmd/invoice"
+        }
+      ],
+      "bindings": [
+        {
+          "id": "weight",
+          "target": "price.Quote",
+          "timing": "run",
+          "phase": "before",
+          "check": "minimum/1",
+          "want": 0
+        }
+      ]
+    },
+    {
+      "id": "zone",
+      "source": "zone",
+      "go": "zone"
+    },
+    {
+      "id": "price",
+      "source": "price",
+      "go": "price",
+      "ports": [
+        {
+          "id": "Quote",
+          "impl": "quote",
+          "dir": "give",
+          "sig": "func(int) (int, error)"
+        },
+        {
+          "id": "Print",
+          "dir": "give",
+          "sig": "func(z.Ticket) string",
+          "imports": {
+            "z": "example.org/dispatch/zone"
+          }
+        }
+      ]
+    },
+    {
+      "id": "invoice",
+      "source": "invoice",
+      "go": "main"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "south_floor",
+  "target": "self",
+  "timing": "architecture",
+  "check": "floor@8b5021c091ee9e1c6ba480fd110a40bec632232970f2f498fc864e90e65c541f",
+  "with": {
+    "region": "south",
+    "cents": "25"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "root": "shop",
+  "assets": [
+    {
+      "id": "shipping", "doc": "Quote the fee and report eligibility for one order.",
+      "go": "shipping", "source": "shipping",
+      "bindings": [
+        {"id":"amount","target":"self.Quote","timing":"run","phase":"before","check":"minimum/1"},
+        {"id":"fee","target":"self.Quote","timing":"run","phase":"after","check":"minimum/1"},
+        {"id":"trouble","target":"self.Quote","timing":"run","phase":"on_failure","check":"cause/1"},
+        {"id":"valid","target":"self.Eligible","timing":"run","phase":"before","check":"minimum/1"},
+        {"id":"threshold","target":"self.Eligible","timing":"test","check":"equal/1","input":3000,"want":1}
+      ],
+      "ports": [
+        {"id":"Quote","dir":"give","sig":"func(int) (int, error)","impl":"quote"},
+        {"id":"Eligible","dir":"give","sig":"func(int) (bool, error)","impl":"eligible"},
+        {"id":"Rate","dir":"need","sig":"func(int) (int, error)"}
+      ]
+    },
+    {
+      "id":"standard","doc":"Northern flat fee in cents.","go":"standard","source":"standard",
+      "ports":[{"id":"Rate","dir":"give","sig":"func(int) (int, error)"}]
+    },
+    {
+      "id":"remote","doc":"Southern flat fee in cents.","go":"remote","source":"remote",
+      "ports":[{"id":"Rate","dir":"give","sig":"func(int) (int, error)"}]
+    },
+    {
+      "id":"orders","doc":"Use the same order amount at the two counters.","go":"main","source":"orders",
+      "ports":[
+        {"id":"NorthQuote","dir":"need","sig":"func(int) (int, error)"},
+        {"id":"NorthFree","dir":"need","sig":"func(int) (bool, error)"},
+        {"id":"SouthQuote","dir":"need","sig":"func(int) (int, error)"},
+        {"id":"SouthFree","dir":"need","sig":"func(int) (bool, error)"}
+      ]
+    },
+    {
+      "id":"delta","doc":"Compare the observed price and the promise.","go":"delta","source":"delta",
+      "ports":[{"id":"Matches","dir":"give","sig":"func(int, int) (bool, error)"}]
+    },
+    {
+      "id":"validate","doc":"Reject invalid regression examples.","go":"validate","source":"validate",
+      "ports":[
+        {"id":"Check","dir":"give","sig":"func(int, int, int) (bool, error)"},
+        {"id":"Matches","dir":"need","sig":"func(int, int) (bool, error)"}
+      ]
+    },
+    {
+      "id":"casecheck","doc":"A reusable fee regression contract.",
+      "ports":[{"id":"Verify","dir":"verify","sig":"func(int, int, int) (bool, error)"}],
+      "slots":[{"id":"guard","ref":"validate"},{"id":"compare","ref":"delta"}],
+      "links":[
+        {"need":"self.Verify","give":"guard.Check"},
+        {"need":"guard.Matches","give":"compare.Matches"}
+      ],
+      "examples":[
+        {"input":2700,"seen":0,"want":0,"verdict":"pass"},
+        {"input":2700,"seen":500,"want":0,"verdict":"reject"},
+        {"input":-1,"seen":0,"want":0,"verdict":"error"}
+      ]
+    },
+    {
+      "id":"shop","doc":"Two counters share a policy but choose rates and versions independently.",
+      "source":"project",
+      "bindings":[
+        {"id":"north3000","target":"north.Quote","timing":"test","check":"casecheck","input":3000,"want":0}
+      ],
+      "slots":[
+        {"id":"north","ref":"shipping"},
+        {"id":"south","ref":"shipping"},
+        {"id":"low","ref":"standard"},
+        {"id":"high","ref":"remote"},
+        {"id":"orders","ref":"orders","dir":"cmd/shop"}
+      ],
+      "links":[
+        {"need":"north.Rate","give":"low.Rate"},
+        {"need":"south.Rate","give":"high.Rate"},
+        {"need":"orders.NorthQuote","give":"north.Quote"},
+        {"need":"orders.NorthFree","give":"north.Eligible"},
+        {"need":"orders.SouthQuote","give":"south.Quote"},
+        {"need":"orders.SouthFree","give":"south.Eligible"}
+      ]
+    }
+  ]
+}

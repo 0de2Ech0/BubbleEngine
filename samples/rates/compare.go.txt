@@ -1,0 +1,12 @@
+package main
+
+import (
+	"fmt"
+
+	"example.org/rates/counter"
+)
+
+func main() {
+	n, left, s, right := counter.Pair(0, 1000)
+	fmt.Println(n, left, s, right)
+}

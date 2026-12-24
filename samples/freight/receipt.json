@@ -1,0 +1,56 @@
+{
+  "root": "receipt",
+  "assets": [
+    {
+      "id": "receipt",
+      "go": "receipt",
+      "source": "receipt",
+      "effect": "pure",
+      "ports": [
+        {
+          "id": "Verify",
+          "dir": "verify",
+          "sig": "func(int, map[string]int, int) (bool, error)"
+        }
+      ],
+      "examples": [
+        {
+          "input": 1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 535,
+          "verdict": "pass"
+        },
+        {
+          "input": 1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 935,
+          "verdict": "reject"
+        },
+        {
+          "input": -1,
+          "facts": {
+            "cents": 535,
+            "grams": 350,
+            "pieces": 2,
+            "sum": 350,
+            "restricted": 0
+          },
+          "want": 535,
+          "verdict": "error"
+        }
+      ]
+    }
+  ]
+}

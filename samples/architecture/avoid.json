@@ -1,0 +1,26 @@
+{
+  "root": "noio",
+  "assets": [
+    {
+      "id": "noio",
+      "doc": "Forbid one reachable production import of the selected implementation.",
+      "effect": "pure",
+      "assertions": [
+        {
+          "version": 1,
+          "for": {
+            "kind": "position",
+            "at": "$position",
+            "implementation": "go"
+          },
+          "forbid": {
+            "kind": "dependency",
+            "at": "=at",
+            "mode": "production",
+            "path": "$dependency"
+          }
+        }
+      ]
+    }
+  ]
+}

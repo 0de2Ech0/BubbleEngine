@@ -1,0 +1,19 @@
+package store
+
+import (
+	"os"
+	"syscall"
+)
+
+// A nonblocking file lock releases automatically on process exit.
+func LockWriter(name string) (func(), error) {
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() { f.Close() }, nil
+}
