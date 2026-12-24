@@ -1,28 +1,67 @@
-一笔订单的运费由哪段代码算出？如果只改一个地区的规则，怎样查清改动会影响谁？BubbleEngine（BE）让你查看组件（Bubble）之间的连接，在每个使用位置选择版本，并导出能独立构建和测试的 Go 工程。Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) 发起了 BubbleEngine 项目并完成原始设计。参见[项目简史](HISTORY.md)与[贡献记录](AUTHORS.md)。
+# BubbleEngine
 
-Which code calculates the shipping fee for an order? If you change the rules for one region, how can you tell who is affected? BubbleEngine (BE) lets you trace connections between components (Bubbles), choose a version at each use site, and export Go source you can build and test independently. Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) initiated BubbleEngine and designed its original architecture. See the [project history](HISTORY.md) and [contributor credits](AUTHORS.md).
+English · [简体中文](README.zh-CN.md)
 
-## 取得源码
+**Exploring a new software engineering paradigm for AI-assisted programming**
 
-选用同一版本的任一入口。请先从可信来源核对版本与来源，再在一个新目录开始。
+BubbleEngine (BE) is a local development tool. Compose code around behaviors, pin versions at individual use sites and let consumers keep their own acceptance criteria. The current release exports standalone Go projects.
 
-- **Git**　从 [BubbleEngine](https://github.com/0de2Ech0/BubbleEngine) 克隆项目，签出 `v0.6.0-beta.1`，用 `git rev-parse HEAD` 对照[发行记录](https://github.com/0de2Ech0/BubbleEngine/releases/tag/v0.6.0-beta.1)中的完整提交号。
-- **手工源码附件**　下载该版本的 `bubbleengine-0.6.0-beta.1-source.zip`。在下载目录用 PowerShell 的 `Get-FileHash -Algorithm SHA256 ./bubbleengine-0.6.0-beta.1-source.zip` 或 Linux 的 `sha256sum bubbleengine-0.6.0-beta.1-source.zip` 与发行记录中的 SHA-256 比对，一致后再解包。页面自动生成的源码包有自己的压缩格式，不能套用这个摘要。
+> **Every test passes. Who spots the test nobody wrote?**
 
-本版提供源码。BE 和 Atlas 为 `0.6.0-beta.1`，随附的 Guard 保留组件版本 `0.5.0`。一次操作面向一个受支持的本地 Go 模块，范围见[支持表](engine/docs/checks.md)。本机历史、身份与未发布草稿请另行备份。
+You ask a coding assistant to add shipping quotes for the West region of a shop. It reuses the North implementation. All the existing tests pass, but they only exercise North and South. What happens to the shipping charge when a customer in West gets a refund?
 
-## 第一次运行只需要 Go
+In this example, the shop adopts a [coverage rule](examples/refunds.json) requiring **a refund test for every quote provider**. The rule stays with the shop when a different developer or assistant takes over. BE flags the missing test for `west.Quote` in the preview and blocks the incomplete change.
 
-构建与验证会在你的本机权限下执行项目代码。**只用可信源码和完整的 Go SDK。** 这里使用官方 Go 1.27.5，验证平台为 Windows 和 Linux amd64。九个本地模块声明 `go 1.22.1`，`example.org` 路径是本地模块标识。拿到源码后，首次练习无需 Python、插件、Git、网络或账号。
+[Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Design](engine/docs/model.md) · [Roadmap](#roadmap) · [Releases](https://github.com/0de2Ech0/BubbleEngine/releases)
 
-在含本文件的源码根目录打开终端。先在它的同级**新建一个空目录** `be-try`。如该名字已存在，另选新名字并同步替换下文的 `be-try`。回到源码根目录执行下列两行。
+## One implementation, three regions. Who decides what changes?
+
+A **Bubble** is a unit of behavior you can verify, publish and replace independently. A Bubble can contain Go code or connect smaller Bubbles.
+
+| Who decides? | What that means for the shop |
+| --- | --- |
+| The implementer publishes a version. | The new version can split pricing and parcel checks into two components behind the same quote interface. |
+| The person assembling the shop pins a version at each use site. | North, South and West can share one version. West can then switch versions on its own. |
+| The consumer owns the contract. | The shop keeps its refund test even when West replaces its implementation. |
+| BE checks the whole proposal. | Submit West and the missing test in one proposal. BE checks the new structure and the verification results before accepting both edits in a single step. |
+
+The exported Go project includes generated tests and runtime checks. It builds and runs without a BE runtime. To catch the same omission when someone adds East, keep the shop’s coverage rule and version choices as well. See [Working with Git](docs/Git协作.md).
+
+## Run the refund demo
+
+Start in the root of a trusted checkout. You need a full Go SDK and Python 3.10+ (`python3` on some Linux systems). Choose an output directory that does not exist yet. Builds and checks run project code with your local permissions.
+
+```sh
+python examples/demo.py shop ../be-shop
+```
+
+The script builds the tools locally and walks through one rejected change and one successful adoption. Some messages and the linked guides are in Chinese. Follow the files in `../be-shop/` in this order.
+
+| File | What to look for |
+| --- | --- |
+| `gap.html` | In Atlas, trace `west.Quote` to the shop’s [refund requirement](examples/refunds.json). |
+| `denied.json` | BE rejects the proposal to add West alone. The script checks that no West directory appeared and the history stayed unchanged. |
+| `joint.json` | Guard drafts a second proposal using the North case. Compare the two edits and find the owner of the new test. |
+| `after.html` | Inspect the accepted change. Atlas displays the result and Guard drafts edits. Neither tool can approve a change. |
+
+The script removes its local copies of both plugins and forces a fresh check. It exports the project to `native/`, then tests and runs it with Go. See `result.json` for the summary. The original order program still asks only North and South for quotes.
+
+```text
+350 g / north 535 / south 935
+```
+
+The new refund test calls West. The [step-by-step demo](docs/演示.md) shows how a preview differs from a confirmed change.
+
+## Try it with Go alone
+
+To try version selection and rollback yourself, start with the two-region shipping exercise. Once you have the source and a full Go SDK, you can work offline without an account, Python or plugins. We tested the example with Go 1.27.5 on Windows and Linux (amd64). Only build and run code you trust.
+
+Create an empty directory named `be-try` beside the source directory. If it already exists, choose a fresh name and adjust the paths below. Run these commands from the source root.
 
 ```text
 go version
 go -C engine build -trimpath -buildvcs=false -mod=readonly -o ../../be-try/ ./cmd/be
 ```
-
-`-C engine` 让 Go 在引擎模块中构建。第二行直接把程序放进刚才的练习目录。成功时可能没有输出。按终端选择一组命令。
 
 **Windows · PowerShell 7**
 
@@ -31,46 +70,75 @@ Set-Location -LiteralPath ../be-try
 ./be.exe --human version
 ```
 
-**Linux · shell**
+**Linux · Shell**
 
 ```sh
 cd ../be-try
 ./be --human version
 ```
 
-确认显示 BubbleEngine `0.6.0-beta.1`、宿主平台、Go 版本和快照格式 2。**留在 `be-try`，打开[双区运费任务单](docs/试用.md)。** 先独立尝试。完成或决定停下后，可向主持人索取同一版的参考过程。[反馈](docs/反馈.md)完全自愿。
-
-## 另选的三个演示
-
-练习结束后，回到含本文件的源码目录。下面的脚本另需 Python 3.10+ 标准库，在 Linux 上可把 `python` 换成 `python3`。每行独立执行，使用不同且尚不存在的输出目录。脚本从源码构建所需的本地工具，并保存 `result.json`。
+Check the BE version, host platform, Go version and snapshot format. Stay in `be-try`. To start the [shipping exercise](docs/试用.md), run the following commands. On Windows, use `./be.exe` and `../be.exe` if needed.
 
 ```text
-python examples/demo.py rates ../be-rates
-python examples/demo.py engine ../be-engine
-python examples/demo.py shop ../be-shop
+./be --human example sample
+mkdir shop
+cd shop
+../be --human init ../sample/bubble.json
+../be --human test
+../be --human inspect north
+../be --human inspect south
+go run ./cmd/shop 2700
 ```
 
-- **报价柜台**　观察最低报价要求如何阻止漏挂。修复后只换一处的费率，再恢复，最后在 `../be-rates/delivery` 内运行 `go test -count=1 ./...` 与 `go run ./cmd/shop`。
-- **引擎自己换版**　更换 `verify` 的证据保留实现，比较 `../be-engine/impact.html` 的预估与 `verified.html` 的实跑。脚本用换版后的程序回退，核对快照、原生文件和程序字节，期间会完整重编并验证多次。
-- **开设新渠道**　查看 Atlas 找到的退款案例缺口和 Guard 的变更提案，移走插件后再验证。详见[演示步骤](docs/演示.md)。
+Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone. Can you keep South’s shipping charge at 900 cents on a 2700-cent order? Then add a shop requirement that orders of that size ship free in North. What happens when you try to roll North back? Use `../be help` to explore the commands.
 
-下图来自早期演示，展示如何沿依赖路径查找受影响的包。图中的短引用仅作示意，本次引用请看自己生成的页面。
+## Explore further
 
-![Atlas 显示引擎换版前后的选择和受影响的包](docs/atlas-impact.png)
+Return to the source root. Both demos below require Python 3.10+ and a full Go SDK. Give each a new output path.
 
-## 按问题查阅
+```sh
+python examples/demo.py rates ../be-rates
+python examples/demo.py engine ../be-engine
+```
 
-| 问题 | 在哪里找 |
+- **Same version, different policies.** In the [rates example](samples/rates/README.md), two sites share one implementation. When the service is busy, look for the site that retries and the one that returns a partial result immediately.
+- **BE changes itself.** Compare the predicted impact in `../be-engine/impact.html` with the results in `verified.html`. The script replaces the engine’s evidence retention policy, then uses the new engine to roll back. Expect several full builds.
+
+This Atlas view from an earlier run shows which packages a change affects and how they depend on one another. The short references are illustrative.
+
+![Atlas shows affected packages and dependency paths after an engine change](docs/atlas-impact.png)
+
+| Topic | Start here |
 | --- | --- |
-| 同一计费实现如何分别处理重试和部分结果 | [费率样例](samples/rates/README.md) · [契约与支持范围](engine/docs/checks.md) |
-| 怎样使用结构体、多参数、多返回值和观察函数 | [包裹与订单](samples/freight/README.md) |
-| 同一份实现怎样构建并验证两个目标 | [Windows 与 Linux](samples/platform/README.md) |
-| 引擎如何组织自己的实现，怎样恢复 | [模型与实现](engine/docs/model.md) · [固定根与恢复](engine/docs/rebuild.md) |
-| 如何保留草稿、审阅变化和处理冲突 | [命令与受管协作](engine/docs/cli.md) · [Git 协作](docs/Git协作.md) |
-| 怎样读架构图和审阅批量编辑 | [Atlas 与 Guard](docs/工具协议.md) |
+| Composition, versions and recovery | [Project model](engine/docs/model.md) · [Pinned roots and recovery](engine/docs/rebuild.md) |
+| Tests, runtime policies and supported features | [Parcel shop](samples/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
+| Drafts, permissions and reviews | [CLI](engine/docs/cli.md) · [Atlas and Guard](docs/工具协议.md) |
+| Hosts and build targets | [Windows and Linux](samples/platform/README.md) |
 
-## 反馈与许可
+## Roadmap
 
-试用反馈完全自愿。可以使用[反馈表](docs/反馈.md)，也可以只说第一次卡在哪里。公开问题请到 [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues)，项目联络可写信给 [xyatyan@gmail.com](mailto:xyatyan@gmail.com)。请勿发送私有工程、个人信息或完整日志。
+**Easier handoffs come first.** Imagine taking over `west.Quote`. Who relies on it? Who owns the refund test? When do you need to read the shop’s rules? We want Atlas to export a short Markdown guide for each use site, with links to consumers, requirements and verification results. It should flag missing or outdated evidence and point you to the next file to read.
 
-本项目自有软件按 [Apache License 2.0](LICENSE) 提供。另见 [NOTICE](NOTICE)、[材料与第三方声明](THIRD_PARTY_NOTICES.md)、[项目名称](TRADEMARK.md)和[参与说明](CONTRIBUTING.md)。核对手工源码附件时，请使用对应版本发行页列出的文件名和 SHA-256。
+We’re also exploring these questions. There’s no release schedule yet.
+
+- **More languages.** BE 0.6 supports Go components. We plan to try a Python adapter for one port, `south.Rate`. Can it verify that every entry point rejects parcels [over 50 kg](samples/rates/watch/events.go) before the pricing function runs?
+- **Compatibility.** Which versions meet each consumer’s requirements? Compare them by use site, explain failures and distinguish a failed check from a blocked check or missing evidence.
+- **Contract guarantees.** Can consumers specify when they need tests, static analysis, checks on every call or enforcement by the execution environment? Trace which restrictions nested components inherit and which operations a caller may delegate.
+- **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
+- **Verification and reuse.** Compare incremental checks with full reruns. In projects that share one implementation across many sites, measure how much work it takes to change, verify and roll back a version.
+
+If there’s demand, we’ll also test a third build target, benchmark large checkouts and measure the overhead of tracing calls and isolating components.
+
+## Reproduce a release
+
+Choose a version on the [Releases page](https://github.com/0de2Ech0/BubbleEngine/releases). For a Git checkout, switch to that release’s tag and compare `git rev-parse HEAD` with the full commit ID in the release notes. The development branch may have moved on.
+
+For a separately attached source ZIP, compare its SHA-256 with the digest next to that filename before extracting it. Pass the filename to `Get-FileHash -Algorithm SHA256` in PowerShell or `sha256sum` on Linux. GitHub packages its automatic source archives separately, so the digest applies only to the named attachment.
+
+## Author, feedback and license
+
+Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) initiated BubbleEngine and designed its original architecture. See the [project history](HISTORY.md) and [contributor credits](AUTHORS.md).
+
+If you get stuck, tell us where you first had trouble through [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues), the [feedback guide](docs/反馈.md) or [xyatyan@gmail.com](mailto:xyatyan@gmail.com). Feedback is voluntary. Please omit private code, personal information and full logs.
+
+The project’s own software is available under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md), [project name](TRADEMARK.md) and [contributing](CONTRIBUTING.md).
