@@ -14,9 +14,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: settle ABSOLUTE_DIRECTORY REPORT.txt")
 		os.Exit(2)
 	}
-	statement := fmt.Sprintf("parcels=3 total=%d cents\n", ledger.Total(17, 3))
-	if err := reports.WriteReport(os.Args[1], os.Args[2], statement); err != nil {
+	if err := writeStatement(os.Args[1], os.Args[2]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func writeStatement(dir, name string) error {
+	statement := fmt.Sprintf("parcels=3 total=%d cents\n", ledger.Total(17, 3))
+	return reports.WriteReport(dir, name, statement)
 }

@@ -1,6 +1,7 @@
 package tree
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,7 +25,36 @@ type Write struct {
 	After  string `json:"after"`
 }
 
-// checkedPath walks existing parents first. A missing suffix is valid for
+// Outside resolves existing parent links before checking a new destination.
+func Outside(project, file string) (string, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	parent, err := filepath.EvalSymlinks(filepath.Dir(abs))
+	if err != nil {
+		return "", err
+	}
+	root, err := filepath.Abs(project)
+	if err != nil {
+		return "", err
+	}
+	base, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	real := filepath.Join(parent, filepath.Base(abs))
+	rel, err := filepath.Rel(base, real)
+	if err == nil && filepath.IsLocal(rel) {
+		return "", fmt.Errorf("choose a path outside the project")
+	}
+	if !model.SafeName(filepath.Base(real)) {
+		return "", fmt.Errorf("unsafe destination name")
+	}
+	return real, nil
+}
+
+// CheckedPath walks existing parents first. A missing suffix is valid for
 // a write. No observed link may redirect a managed file out of the tree.
 func CheckedPath(dir, name string) (string, error) {
 	if !model.SafeName(name) {
@@ -185,6 +215,13 @@ func PlanFiles(dir string, before, after emit.View) ([]Write, error) {
 	}
 	plan := []Write{}
 	for _, name := range ordered {
+		// Most files survive a selection unchanged. Compare their bytes
+		// before hashing, keeping an absent file distinct from an empty one.
+		a, had := before.Files[name]
+		b, has := after.Files[name]
+		if had && has && bytes.Equal(a.Data, b.Data) {
+			continue
+		}
 		old, next := Fingerprint(before, name), Fingerprint(after, name)
 		if old == next {
 			continue

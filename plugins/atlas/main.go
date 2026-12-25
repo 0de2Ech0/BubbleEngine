@@ -8,7 +8,7 @@ import (
 )
 
 const name = "atlas"
-const version = "0.6.0-beta.1"
+const version = "0.7.0-dev"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {

@@ -11,18 +11,28 @@ import (
 	"example.org/bubbleengine/internal/fixture"
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/tree"
 )
 
 func shopRepo(t *testing.T) (*store.Repo, emit.View) {
 	t.Helper()
-	r := store.NewRepo(t.TempDir())
 	db, root := fixture.NativeShop()
 	app := db[root]
 	app.Bindings = []model.Binding{{ID: "region", Target: "north.Quote", Timing: "test", Check: "equal/1"}}
-	root = db.Put(app)
+	return initShop(t, db, db.Put(app))
+}
+
+// Start each CLI scenario with its own populated checkout. Commit verifies
+// those bytes and creates the independent history used by the commands.
+func initShop(t *testing.T, db model.Catalog, root string) (*store.Repo, emit.View) {
+	t.Helper()
+	r := store.NewRepo(t.TempDir())
 	r.DB = db
 	v, err := emit.Render(db, root)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.WriteTree(r.Dir, v); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Commit("init", root, root, emit.View{}, v); err != nil {
@@ -55,6 +65,15 @@ func TestNavigateByPositionFileAndVersion(t *testing.T) {
 	for _, args := range [][]string{{"inspect", "north", "south"}, {"history", "extra"}, {"where", "../fee.go"}, {"releases", "unknown"}} {
 		if _, err := Run(r.Dir, args); err == nil {
 			t.Errorf("silently ignored arguments: %v", args)
+		}
+	}
+	for _, args := range [][]string{
+		{"test", "--at", "missing", "--at", "north"},
+		{"test", "--at", "north", "--at", "rate", "--quick"},
+		{"test", "--quick", "--at", "north", "--at", "north"},
+	} {
+		if data, err := Run(r.Dir, args); data != nil || err == nil || !strings.Contains(err.Error(), "duplicate --at") {
+			t.Errorf("expected a scope error before verification for %v, got %T, %v", args, data, err)
 		}
 	}
 }

@@ -22,11 +22,21 @@ import (
 type universe struct {
 	view     View
 	packages map[string]*types.Package
+	sources  map[string][]string
 }
 
 func (u *universe) Import(name string) (*types.Package, error) {
 	if u.packages == nil {
 		u.packages = map[string]*types.Package{}
+		// Index this fixed view once. Keep file order for diagnostics and
+		// defer target selection and parsing until a package is requested.
+		u.sources = map[string][]string{}
+		for _, key := range model.Keys(u.view.Files) {
+			if strings.HasSuffix(key, ".go") && !strings.HasSuffix(key, "_test.go") {
+				pkg := path.Join(u.view.Module, path.Dir(key))
+				u.sources[pkg] = append(u.sources[pkg], key)
+			}
+		}
 	}
 	if pkg, seen := u.packages[name]; seen {
 		if pkg == nil {
@@ -37,11 +47,8 @@ func (u *universe) Import(name string) (*types.Package, error) {
 	u.packages[name] = nil
 	set := token.NewFileSet()
 	var files []*ast.File
-	for _, key := range model.Keys(u.view.Files) {
+	for _, key := range u.sources[name] {
 		f := u.view.Files[key]
-		if path.Join(u.view.Module, path.Dir(key)) != name || !strings.HasSuffix(key, ".go") || strings.HasSuffix(key, "_test.go") {
-			continue
-		}
 		active, err := u.view.Target.ActiveSource(key, f.Data)
 		if err != nil {
 			return nil, err

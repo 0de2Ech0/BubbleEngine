@@ -55,10 +55,8 @@ func publishCheck(r *store.Repo, old emit.View, file string) (any, error) {
 	if err != nil {
 		return report, fmt.Errorf("publish checker %s: %w", ref, err)
 	}
-	if err := r.Commit("publish-check", r.State.Root, ref, old, old); err != nil {
-		return nil, err
-	}
-	return result{"root": r.State.Root, "ref": ref, "verification": report}, nil
+	err = r.Commit("publish-check", r.State.Root, ref, old, old)
+	return result{"root": r.State.Root, "ref": ref}.afterCommit(report, err)
 }
 
 func adoptCheck(r *store.Repo, old emit.View, c change, at, id, ref string) (any, error) {

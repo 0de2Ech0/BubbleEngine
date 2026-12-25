@@ -50,6 +50,11 @@ var builtinAlias = regexp.MustCompile(`\b(byte|rune)\b`)
 // Fits only rules out definite mismatches. A type alias can denote an
 // entire slice, map or pointer. Go type checking follows in the fixed module.
 func Fits(p, q boundary.Port) bool {
+	// Identical unqualified spellings stay equal after formatting.
+	// Imported names still need their respective package identities.
+	if p.Sig == q.Sig && len(p.Imports) == 0 && len(q.Imports) == 0 {
+		return true
+	}
 	p.Sig, q.Sig = Canonical(p.Sig), Canonical(q.Sig)
 	if p.TypeID() == q.TypeID() {
 		return true

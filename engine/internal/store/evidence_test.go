@@ -8,6 +8,7 @@ import (
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/fixture"
+	"example.org/bubbleengine/internal/tree"
 )
 
 func proofRepo(t *testing.T) *Repo {
@@ -17,6 +18,11 @@ func proofRepo(t *testing.T) *Repo {
 	r.DB = db
 	v, err := emit.Render(db, root)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// These tests start after checkout. Commit still verifies the files
+	// and creates a fresh history for each repository.
+	if err := tree.WriteTree(r.Dir, v); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Commit("init", root, root, emit.View{}, v); err != nil {

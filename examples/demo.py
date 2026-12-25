@@ -44,7 +44,7 @@ def run(cwd, *args, expect=0):
     proc = subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, timeout=900)
     text = proc.stdout.decode("utf8", "replace").strip()
     if proc.returncode != expect:
-        raise RuntimeError(f"{args[0]} {args[1]} exited {proc.returncode}\n"
+        raise RuntimeError(f"{list(map(str, args))!r} in {cwd} exited {proc.returncode}\n"
                            + proc.stderr.decode("utf8", "replace")[-1200:] + text[-2200:])
     return text
 
@@ -77,6 +77,20 @@ def show(tool, cwd, *args):
     print(run(cwd, tool, "--human", *args))
 
 
+def handoff(browser, view, proposal, *options):
+    note = view.with_suffix(".guide.md")
+    data = json.loads(run(note.parent, browser, view, "--at", "west.Quote", "--proposal", proposal,
+                          "--guide", note, *options))["guide"]
+    require(not data["ambiguous"] and data["proposalSHA256"] == digest(proposal), "wrong proposal")
+    site, = data["sites"]
+    rule, = site["architecture"]
+    require(site["slot"] == "west" and site["port"] == "Quote" and site["sameVersion"] == ["north", "south"]
+            and site["runtimeCalls"] == "unknown" and rule["owner"] == "." and rule["id"] == "refunds",
+            "guide lost the site or rule owner")
+    print("交接指南", note)
+    return data["stage"], site, rule["status"], data["evidence"]
+
+
 def shop(work, programs):
     """Ask BE to reject the incomplete change, then combine two edits."""
     tool, browser, editor = programs["be"], programs["atlas"], programs["guard"]
@@ -96,13 +110,18 @@ def shop(work, programs):
     be(tool, project, "plan", "--slot", "west=north", "--out", channel)
     be(tool, project, "view", "--plan", channel, "--out", gap)
     atlas(browser, gap, work / "gap.html")
+    stage, site, status, evidence = handoff(browser, gap, channel)
+    require(stage == "preview" and status == "reject" and not site["bindings"]
+            and evidence["status"] == "unknown" and not evidence["confirmed"], "preview mistaken for evidence")
     show(tool, project, "change", channel)
     trial = be(tool, project, "change", channel)
     require("west" in trial["blocked"], "missing coverage diagnosis")
     before = be(tool, project, "history")
+    state = be(tool, project, "status", "--files")
     reason = be(tool, project, "change", channel, "--confirm", trial["digest"],
                 refusal=("west", "refunds", "missing"), receipt=work / "denied.json")
-    require(be(tool, project, "history") == before and not (project / "west").exists(), "partial write")
+    require(be(tool, project, "history") == before and not (project / "west").exists()
+            and be(tool, project, "status", "--files") == state, "partial write")
     print("2  确认仍被拒绝。Guard 按已有的退款案例起草补挂。")
     suggested = json.loads(run(work, editor, gap, "--group", "returns", "--template", "north_refund",
                                "--from", channel, "--out", joint))
@@ -123,12 +142,22 @@ def shop(work, programs):
     view = work / "after.json"
     be(tool, project, "view", "--from", base, "--out", view)
     atlas(browser, view, work / "after.html", receipt)
+    native = work / "native"
+    be(tool, project, "export", native)
+    stage, site, status, evidence = handoff(browser, view, joint, "--receipt", receipt, "--checkout", native)
+    claim, = site["bindings"]
+    require(stage == "selected" and status == "pass" and evidence["confirmed"] and evidence["status"] == "passed"
+            and claim["owner"] == "." and claim["group"] == "returns" and claim["target"] == "west.Quote"
+            and claim["test"] in done["verification"]["ran"] and evidence["checkout"] == "matched"
+            and [evidence[key] for key in ("required", "ran", "reused")] == [9, 1, 8],
+            "expected an adopted refund test and eight reusable obligations")
     print("3  西区和回归契约已一起生效。移除练习目录中两个插件的副本，强制复验。")
     editor.unlink()
     browser.unlink()
-    show(tool, project, "test", "--force")
-    native = work / "native"
-    be(tool, project, "export", native)
+    forced = be(tool, project, "test", "--force", receipt=work / "forced.json")
+    require(not forced.get("reused") and set(forced["required"]) == set(done["verification"]["required"])
+            and set(forced["required"]) <= set(forced["passed"]), "forced verification differs from adoption")
+    print("强制复验通过，实跑", len(forced["ran"]), "复用 0")
     run(native, "go", "test", "-count=1", "./...")
     output = run(native, "go", "run", "./cmd/shop")
     require(output == "350 g / north 535 / south 935", output)

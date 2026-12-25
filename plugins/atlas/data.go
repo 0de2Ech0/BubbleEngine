@@ -18,6 +18,10 @@ type view struct {
 	Changes               []change
 	Affected, Withdrawals []string
 	Forecast              *forecast
+	Claims                []claim
+	ProposalSHA256        string
+	selected              bool
+	head                  string
 	Architecture          []finding
 	PublicChanges         json.RawMessage `json:"publicChanges,omitempty"`
 }
@@ -47,10 +51,11 @@ type file struct {
 	Lines         *int
 }
 type change struct{ Slot, Before, After, Kind string }
-type finding struct{ Owner, Rule, Version, At, Port, Status, Reason string }
+type finding struct{ Owner, Rule, Version, Part, At, Port, Status, Reason string }
 type forecast struct {
 	Required, WouldRun, Reusable, NotRun []string
 	Build                                string
+	Environment                          string
 }
 type receipt struct {
 	Root         string   `json:"root"`
@@ -74,10 +79,17 @@ type receipt struct {
 		Millis int `json:"ms"`
 		Exit   int `json:"exit"`
 	} `json:"processes"`
-	Success bool `json:"success"`
+	Success                   bool `json:"success"`
+	operation                 string
+	refused, changed, preview bool
+	proposal                  json.RawMessage
 }
 
 func readReceipt(name, root string) (*receipt, error) {
+	return readResult(name, root, false)
+}
+
+func readResult(name, root string, allowRefusal bool) (*receipt, error) {
 	if name == "" {
 		return nil, nil
 	}
@@ -87,21 +99,40 @@ func readReceipt(name, root string) (*receipt, error) {
 	}
 	var r struct {
 		Schema int
-		OK     bool
+		OK     *bool
 		Data   json.RawMessage
+		Error  string
 	}
 	if err = json.Unmarshal(data, &r); err != nil {
 		return nil, err
 	}
-	if r.Schema != 1 {
+	if r.Schema != 1 || r.OK == nil {
 		return nil, fmt.Errorf("expected a schema 1 receipt from be test or a verified change")
 	}
-	var nested struct{ Verification json.RawMessage }
+	var nested struct {
+		Verification, Proposal     json.RawMessage
+		Root, Candidate, Operation string
+		Base, Ref, Pending         string
+		Blocked, Rules             json.RawMessage
+		Lost, Withdrawals          []string
+		Scope                      []string
+		Preview, Committed         bool
+	}
 	if err = json.Unmarshal(r.Data, &nested); err != nil {
 		return nil, err
 	}
-	if len(nested.Verification) > 0 {
+	if len(nested.Verification) > 0 && string(nested.Verification) != "null" {
 		r.Data = nested.Verification
+	} else if allowRefusal && !*r.OK && nested.Candidate == root && !nested.Preview && !nested.Committed && nested.Pending == "" && nested.Operation == "" {
+		// Admission can reject before any test. A pending operation has
+		// already crossed the commit point and is never a refusal.
+		var blocked string
+		diagnostic := json.Unmarshal(nested.Blocked, &blocked) == nil && blocked != ""
+		admission := r.Error != "" && nested.Root == nested.Base && nested.Base != "" &&
+			nested.Ref != "" && len(nested.Scope) != 0 && len(nested.Rules) != 0
+		if diagnostic || admission || len(nested.Lost)+len(nested.Withdrawals) != 0 {
+			return &receipt{Root: root, refused: true, proposal: nested.Proposal}, nil
+		}
 	}
 	var proof receipt
 	if err = json.Unmarshal(r.Data, &proof); err != nil {
@@ -110,7 +141,11 @@ func readReceipt(name, root string) (*receipt, error) {
 	if proof.Root != root || proof.Mode == "" || len(proof.Scope) == 0 || proof.Environment == "" {
 		return nil, fmt.Errorf("receipt lacks verification data or belongs to another root")
 	}
-	proof.Success = r.OK
+	proof.Success = *r.OK
+	proof.proposal = nested.Proposal
+	proof.preview = nested.Preview
+	proof.operation = nested.Operation
+	proof.changed = *r.OK && !nested.Preview && nested.Operation != "" && nested.Candidate == root && nested.Root == root
 	return &proof, nil
 }
 
@@ -141,7 +176,7 @@ func (s snapshot) validate() error {
 	return nil
 }
 
-func readView(name string) (view, json.RawMessage, error) {
+func readView(name string, withPage bool) (view, json.RawMessage, error) {
 	var v view
 	data, err := os.ReadFile(name)
 	if err != nil {
@@ -166,7 +201,18 @@ func readView(name string) (view, json.RawMessage, error) {
 	if err = json.Unmarshal(data, &display); err != nil {
 		return v, nil, err
 	}
-	delete(display, "baseline")
+	if b, ok := display["baseline"]; ok {
+		var current struct{ Base, Head string }
+		if err = json.Unmarshal(b, &current); err != nil {
+			return v, nil, err
+		}
+		v.selected = current.Base == v.Root && v.ProposalSHA256 == ""
+		v.head = current.Head
+		delete(display, "baseline")
+	}
+	if !withPage {
+		return v, nil, nil
+	}
 	data, err = json.Marshal(display)
 	return v, data, err
 }

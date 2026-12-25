@@ -1,11 +1,13 @@
 package store
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
+	"example.org/bubbleengine/internal/provenance"
 	"example.org/bubbleengine/internal/tree"
 )
 
@@ -20,12 +23,13 @@ import (
 // to disk without a state transition is unreachable.
 
 type State struct {
-	Pending   *Intent           `json:"pending,omitempty"`
-	Format    int               `json:"format"`
-	Root      string            `json:"root"`
-	Published map[string]string `json:"published"`
-	History   []Event           `json:"history"`
-	Team      *policy.Team      `json:"team,omitempty"`
+	Pending    *Intent               `json:"pending,omitempty"`
+	Format     int                   `json:"format"`
+	Root       string                `json:"root"`
+	Published  map[string]string     `json:"published"`
+	History    []Event               `json:"history"`
+	Team       *policy.Team          `json:"team,omitempty"`
+	Deliveries []provenance.Delivery `json:"deliveries,omitempty"`
 }
 
 type Event struct {
@@ -157,12 +161,12 @@ func operationID() (string, error) {
 }
 
 func atomicWrite(file string, data []byte) error {
-	return stageAndRename(filepath.Dir(file), file, data, nil)
+	return stageAndRename(filepath.Dir(file), file, data, replaceMetadata)
 }
 
 // Interrupted temp files belong to metadata. Recheck the destination
 // after flushing the staged bytes, immediately before replacement.
-func stageAndRename(dir, file string, data []byte, before func() error) error {
+func stageAndRename(dir, file string, data []byte, install func(string, string) error) error {
 	if err := tree.EnsureDir(filepath.Dir(file)); err != nil {
 		return err
 	}
@@ -187,12 +191,7 @@ func stageAndRename(dir, file string, data []byte, before func() error) error {
 	if err != nil {
 		return err
 	}
-	if before != nil {
-		if err := before(); err != nil {
-			return err
-		}
-	}
-	return os.Rename(tmp, file)
+	return install(tmp, file)
 }
 
 func (r *Repo) publish(ref, op string, state *State) error {
@@ -200,28 +199,39 @@ func (r *Repo) publish(ref, op string, state *State) error {
 		return nil
 	}
 	b, ok := r.DB[ref]
-	if !ok || model.Reference(b) != ref {
+	if !ok {
 		return fmt.Errorf("missing candidate %s", ref)
+	}
+	// Validate before descending. A failed staging pass can only leave
+	// immutable objects outside the published index.
+	if err := r.putObject(ref, b); err != nil {
+		return err
 	}
 	for _, child := range b.Dependencies() {
 		if err := r.publish(child, op, state); err != nil {
 			return err
 		}
 	}
+	state.Published[ref] = op
+	return nil
+}
+
+func (r *Repo) putObject(ref string, b model.Bubble) error {
 	file, err := r.object(ref)
 	if err != nil {
 		return err
 	}
+	data := model.Encode(b)
+	if b.ID+"@"+model.Digest(data) != ref {
+		return fmt.Errorf("invalid candidate %s", ref)
+	}
 	if current, err := os.ReadFile(file); errors.Is(err, fs.ErrNotExist) {
-		if err := atomicWrite(file, model.Encode(b)); err != nil {
-			return err
-		}
+		return atomicWrite(file, data)
 	} else if err != nil {
 		return err
-	} else if model.Digest(current) != model.Digest(model.Encode(b)) {
+	} else if !bytes.Equal(current, data) {
 		return fmt.Errorf("corrupt object %s", ref)
 	}
-	state.Published[ref] = op
 	return nil
 }
 
@@ -268,12 +278,13 @@ func (r *Repo) Withdrawal(old, next emit.View) ([]string, string) {
 	return lost, model.Digest(model.Encode([]any{r.State.Head(), old.Root.Ref, next.Root.Ref, lost, r.Authority}))
 }
 
-// Commit is the sole visibility point. The caller supplies the exact views
-// it verified, including any choice that did not require a source edit.
+// Commit submits a single-reference event through Apply.
 func (r *Repo) Commit(action, root, ref string, old, next emit.View) error {
 	return r.Apply(Event{Action: action, Root: root, Ref: ref}, old, next)
 }
 
+// Apply is the sole selection transition. The caller supplies the exact views
+// it verified, including any choice that did not require a source edit.
 func (r *Repo) Apply(event Event, old, next emit.View) error {
 	root, ref := event.Root, event.Ref
 	return r.exclusive(func() error {
@@ -306,10 +317,7 @@ func (r *Repo) Apply(event Event, old, next emit.View) error {
 				return err
 			}
 		}
-		s.Published = map[string]string{}
-		for k, v := range r.State.Published {
-			s.Published[k] = v
-		}
+		s.Published = maps.Clone(r.State.Published)
 		if err := r.publish(ref, op, &s); err != nil {
 			return err
 		}
@@ -374,7 +382,7 @@ func writeOne(dir string, w tree.Write, next emit.View) error {
 	if tree.Fingerprint(next, w.Name) != w.After {
 		return fmt.Errorf("%s: invalid target", w.Name)
 	}
-	return stageAndRename(filepath.Join(dir, ".bubble"), target, next.Files[w.Name].Data, func() error {
+	return stageAndRename(filepath.Join(dir, ".bubble"), target, next.Files[w.Name].Data, func(tmp, file string) error {
 		_, hash, err := tree.Current(dir, w.Name)
 		if err != nil {
 			return err
@@ -382,6 +390,6 @@ func writeOne(dir string, w tree.Write, next emit.View) error {
 		if hash != w.Before {
 			return fmt.Errorf("%s: changed during write", w.Name)
 		}
-		return nil
+		return os.Rename(tmp, file)
 	})
 }

@@ -9,7 +9,7 @@ import (
 func four(unit string, rootImport bool) emit.View {
 	v := emit.View{Module: "example.org/four", Files: map[string]emit.File{}}
 	data := map[string]string{
-		"go.mod":         "module example.org/four\n\ngo 1.22.1\n",
+		"go.mod":         "module example.org/four\n\ngo 1.27.5\n",
 		"root.go":        "package root",
 		"root_test.go":   "package root\n",
 		"cart/cart.go":   "package cart\nimport \"example.org/four/price\"\n",

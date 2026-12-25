@@ -9,6 +9,10 @@ import (
 )
 
 func TestIdentitiesStayOutsideTheTree(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if _, err := NewRepo(".").Issue("alice", "alice.json"); err == nil {
+		t.Fatal("relative working directory accepted an internal profile")
+	}
 	r := proofRepo(t)
 	if _, err := r.Issue("alice", filepath.Join(r.Dir, "alice.json")); err == nil {
 		t.Fatal("key in checkout")

@@ -30,6 +30,9 @@ type Endpoint struct {
 // Expand follows containment only. Wiring and the host's call graph have
 // different cycle rules. The same ref may occur more than once in a tree.
 func Expand(db model.Catalog, root string) (*Position, error) {
+	// Presence records a verified immutable object for this expansion.
+	// Only an active ancestor forms a cycle. Each use still gets its own
+	// position, routes and wiring checks.
 	active := map[string]bool{}
 	var grow func(string, string, string) (*Position, error)
 	grow = func(ref, at, dir string) (*Position, error) {
@@ -37,10 +40,11 @@ func Expand(db model.Catalog, root string) (*Position, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: unknown ref %s", at, ref)
 		}
-		if active[ref] {
+		visiting, verified := active[ref]
+		if visiting {
 			return nil, fmt.Errorf("%s: containment cycle %s", at, ref)
 		}
-		if !model.ValidID(b.ID) || model.Reference(b) != ref {
+		if !verified && (!model.ValidID(b.ID) || model.Reference(b) != ref) {
 			return nil, fmt.Errorf("%s: invalid object %q", at, ref)
 		}
 		if b.Go != "" && (!gosyntax.Package(b.Go) || len(b.Slots)+len(b.Links) != 0) {
@@ -55,7 +59,6 @@ func Expand(db model.Catalog, root string) (*Position, error) {
 			return nil, fmt.Errorf("%s: inconsistent read declaration", at)
 		}
 		active[ref] = true
-		defer delete(active, ref)
 		p := &Position{Bubble: b, Path: at, Dir: dir, Ref: ref, Children: map[string]*Position{}, Routes: map[string]Endpoint{}}
 		seen := map[string]bool{}
 		for _, port := range b.Ports {
@@ -93,6 +96,7 @@ func Expand(db model.Catalog, root string) (*Position, error) {
 		if err := wire(p); err != nil {
 			return nil, err
 		}
+		active[ref] = false
 		return p, nil
 	}
 	rootNode, err := grow(root, ".", ".")

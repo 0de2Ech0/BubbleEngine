@@ -11,6 +11,7 @@ import (
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
 	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/tree"
 )
 
 func baseline(r *store.Repo) model.Proposal {
@@ -156,7 +157,7 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 	if dest == "" {
 		return p, nil
 	}
-	out, err := store.Outside(r.Dir, dest)
+	out, err := tree.Outside(r.Dir, dest)
 	if err != nil {
 		return nil, err
 	}

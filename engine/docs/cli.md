@@ -7,6 +7,13 @@
 | 我想做什么 | 命令 | 确认什么 |
 |---|---|---|
 | 查看程序 | `be version`、`be help` | 程序摘要、编译平台、快照格式和命令列表 |
+| 迁移完整工作库 | `be backup --preview`、`be backup 新文件` | [私有归档](rebuild.md#迁移私有工作库)的范围、未完成提案、字节数、SHA-256 |
+| 检查和恢复归档 | `be archive 文件`、`be restore 文件 新目录 --sha256 摘要` | 从独立可信渠道取得摘要。恢复后按本机策略重新验证 |
+| 报告接收端已有对象 | `be baseline 新文件 --have 完整引用` | 可重复 `--have`，也可单选 `--all` 或 `--empty` |
+| 逐项预览交付 | `be bundle 基线 --target 完整根 --history 起:止 --allow 完整引用` | [离线增量](rebuild.md#向另一已有库交付)的允许范围、依赖、来源、字节数。可省略历史范围 |
+| 写出包 | 上一行加 `--out 新文件 --confirm 预览确认值` | 核对完整包摘要与来源库编号 |
+| 预览入库 | `be receive 基线 增量包 --from 来源库编号 --sha256 摘要` | 分别核对可信来源、内容一致性、复用、新增、分叉与可选根 |
+| 确认入库 | 上一行加 `--confirm 接收确认值`，再看 `be deliveries` | 来源记录与本地历史分列。选版另用 `adopt` |
 | 建立项目 | `be init ../sample/bubble.json` | 在空目录验证、选中并展开根 |
 | 接入既有 Go 工程 | `be import ../source --id shop --preview` | 核对 `packages`、`excluded`、文件指纹和 `digest` |
 | 确认接入 | `be import ../source --id shop --expect 摘要` | 同样输入重读。可在另一个空目录或原项目内操作，首次建议用副本 |

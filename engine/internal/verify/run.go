@@ -28,6 +28,13 @@ func (p *Plan) invoke(ctx context.Context, dir string, args ...string) ([]byte, 
 		code = cmd.ProcessState.ExitCode()
 	}
 	p.Report.Processes = append(p.Report.Processes, Process{args, time.Since(start).Milliseconds(), code})
+	if o := p.Report.Observations; o != nil {
+		var cpu *CPUTime
+		if s := cmd.ProcessState; s != nil {
+			cpu = &CPUTime{UserUS: s.UserTime().Microseconds(), SystemUS: s.SystemTime().Microseconds()}
+		}
+		o.ProcessCPU = append(o.ProcessCPU, cpu)
+	}
 	if ctx.Err() != nil {
 		return data, ctx.Err()
 	}
@@ -57,6 +64,9 @@ func unchanged(dir string, v emit.View) error {
 // promote them after its final comparison with the live workspace.
 func (p *Plan) Execute(ctx context.Context) (proofs map[string][]byte, err error) {
 	r := &p.Report
+	start := time.Now()
+	r.Observations = &Observations{}
+	defer func() { r.Observations.ExecuteMS = time.Since(start).Milliseconds() }()
 	defer p.assignClaims()
 	defer func() {
 		if err != nil {
@@ -132,7 +142,7 @@ func (p *Plan) test(ctx context.Context, dir, mode string, proofs map[string][]b
 		args = append(args, target)
 	}
 	data, testErr := p.invoke(ctx, dir, args...)
-	events, err := TestResults(data, testErr == nil)
+	events, err := testResults(data, testErr == nil, p.Report.Observations)
 	r := &p.Report
 	r.Passed = events.Passed
 	r.Ran = events.Ran

@@ -2,9 +2,9 @@ package store
 
 import (
 	"fmt"
-	"os"
 
 	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/tree"
 )
 
 type Snapshot struct {
@@ -60,20 +60,7 @@ func DecodeSnapshot(data []byte) (Snapshot, error) {
 }
 
 func SaveDocument(name string, value any) error {
-	return saveNew(name, append(model.Encode(value), '\n'))
-}
-func saveNew(name string, data []byte) error {
-	out, err := os.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0644)
-	if err != nil {
-		return err
-	}
-	if _, err = out.Write(data); err == nil {
-		err = out.Sync()
-	}
-	if closeErr := out.Close(); err == nil {
-		err = closeErr
-	}
-	return err
+	return tree.SaveNew(name, append(model.Encode(value), '\n'), 0644)
 }
 
 func (r *Repo) SaveSnapshot(file, ref string) (any, error) {
@@ -85,7 +72,7 @@ func (r *Repo) SaveSnapshot(file, ref string) (any, error) {
 		return nil, err
 	}
 	data := model.Encode(s)
-	if err := saveNew(file, data); err != nil {
+	if err := tree.SaveNew(file, data, 0644); err != nil {
 		return nil, err
 	}
 	return map[string]any{"root": ref, "objects": len(s.Objects), "sha256": model.Digest(data)}, nil

@@ -23,7 +23,7 @@ func version() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return result{"name": banner, "version": "0.6.0-beta.1", "format": model.FormatVersion,
+	return result{"name": banner, "version": release, "format": model.FormatVersion,
 		"go": runtime.Version(), "platform": runtime.GOOS + "/" + runtime.GOARCH, "sha256": model.Digest(bytes)}, nil
 }
 
@@ -150,10 +150,18 @@ func releases(state store.State, p policy.Plan, args []string) (any, error) {
 		}
 	}
 	var rows []result
+	received := map[string]bool{}
+	for _, d := range state.Deliveries {
+		received[d.ID] = true
+	}
 	for _, ref := range model.Keys(state.Published) {
 		id, _, _ := strings.Cut(ref, "@")
 		if len(args) == 0 || args[0] == id {
-			rows = append(rows, result{"ref": ref, "first": state.Published[ref], "laterBatches": batches[ref], "slots": uses[ref]})
+			row := result{"ref": ref, "first": state.Published[ref], "laterBatches": batches[ref], "slots": uses[ref]}
+			if received[state.Published[ref]] {
+				row["receipt"] = state.Published[ref]
+			}
+			rows = append(rows, row)
 		}
 	}
 	if len(rows) == 0 {

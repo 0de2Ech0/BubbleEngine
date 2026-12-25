@@ -159,8 +159,13 @@ func Within(owner, at string) bool {
 func matching(rows []model.Fact, pattern model.Fact, owner string) ([]model.Fact, error) {
 	var hits []model.Fact
 	keys := model.Keys(pattern)
+	kind := pattern["kind"]
+	if kind != "" {
+		// Matching a nonempty kind below proves that field is present.
+		keys = slices.DeleteFunc(keys, func(k string) bool { return k == "kind" })
+	}
 	for _, row := range rows {
-		if row["kind"] != pattern["kind"] || !Within(owner, row["at"]) {
+		if row["kind"] != kind || !Within(owner, row["at"]) {
 			continue
 		}
 		match := true
@@ -169,7 +174,8 @@ func matching(rows []model.Fact, pattern model.Fact, owner string) ([]model.Fact
 			if !present {
 				return nil, fmt.Errorf("missing fact %s.%s", row["kind"], k)
 			}
-			if got != pattern[k] {
+			// Even after a mismatch, report any missing field in key order.
+			if match && got != pattern[k] {
 				match = false
 			}
 		}

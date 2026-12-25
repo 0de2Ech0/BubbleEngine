@@ -11,7 +11,8 @@ import (
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
-	"example.org/bubbleengine/internal/store"
+
+	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
 
@@ -58,7 +59,7 @@ func targetCommand(dir string, args []string) (any, error) {
 	out["state"] = "blocked"
 	if dest != "" {
 		if _, err := os.Stat(filepath.Join(dir, ".bubble")); !os.IsNotExist(err) {
-			dest, err = store.Outside(dir, dest)
+			dest, err = tree.Outside(dir, dest)
 			if err != nil {
 				return out, err
 			}

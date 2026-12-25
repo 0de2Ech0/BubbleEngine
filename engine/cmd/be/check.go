@@ -16,6 +16,7 @@ import (
 
 type settings struct {
 	force   bool
+	quick   bool
 	timeout time.Duration
 	mode    string
 }
@@ -51,7 +52,7 @@ func prepare(r *store.Repo, v emit.View, idx verify.Index, scope []string, cfg s
 	if err != nil {
 		return nil, err
 	}
-	return verify.Prepare(v, idx, conditions, verify.Options{Scope: scope, Force: cfg.force, Mode: cfg.mode})
+	return verify.Prepare(v, idx, conditions, verify.Options{Scope: scope, Force: cfg.force, Mode: cfg.mode, Quick: cfg.quick})
 }
 
 // The caller keeps the context alive until its commit or evidence update.
@@ -60,7 +61,7 @@ func check(r *store.Repo, v emit.View, idx verify.Index, scope, affected []strin
 	noop := func() {}
 	findings := verify.Audit(v, idx, scope)
 	if err := policy.Failure(findings); err != nil {
-		return verify.Verification{Root: v.Root.Ref, Scope: scope, Architecture: findings}, noop, err
+		return verify.Verification{Root: v.Root.Ref, Scope: scope, Architecture: findings, Quick: cfg.quick}, noop, err
 	}
 	plan, err := prepare(r, v, idx, scope, cfg)
 	if err != nil {
@@ -98,16 +99,19 @@ func testCommand(r *store.Repo, old emit.View, args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	at := "."
-	var drafts, options []string
+	var scope, drafts, options []string
 	for len(rest) > 0 {
 		arg := rest[0]
 		rest = rest[1:]
 		switch {
+		case arg == "--quick" && !cfg.quick:
+			cfg.quick = true
 		case (arg == "--internal" || arg == "--external") && cfg.mode == "":
 			cfg.mode = arg[2:]
+		case arg == "--at" && scope != nil:
+			return nil, fmt.Errorf("test: duplicate --at")
 		case arg == "--at" && len(rest) > 0:
-			at = rest[0]
+			scope = []string{rest[0]}
 			rest = rest[1:]
 		case arg == "--draft" && len(rest) > 0:
 			drafts = append(drafts, rest[0])
@@ -123,6 +127,9 @@ func testCommand(r *store.Repo, old emit.View, args []string) (any, error) {
 	}
 	if len(options) > 0 && len(drafts) == 0 {
 		return nil, fmt.Errorf("%s requires --draft SLOT", options[0])
+	}
+	if scope == nil {
+		scope = []string{"."}
 	}
 	if err := protectFiles(r, old); err != nil {
 		return nil, err
@@ -153,7 +160,7 @@ func testCommand(r *store.Repo, old emit.View, args []string) (any, error) {
 			return nil, err
 		}
 	}
-	report, done, err := check(r, v, idx, []string{at}, verify.Impact(before, idx), cfg)
+	report, done, err := check(r, v, idx, scope, verify.Impact(before, idx), cfg)
 	defer done()
 	if err != nil {
 		return report, err

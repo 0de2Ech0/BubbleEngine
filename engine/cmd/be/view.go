@@ -13,6 +13,7 @@ import (
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
 	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
 
@@ -211,7 +212,7 @@ func projectView(dir string, args []string) (any, error) {
 	if dest := opts["--out"]; dest != "" {
 		_, stat := os.Stat(filepath.Join(dir, ".bubble"))
 		if r != nil || !os.IsNotExist(stat) {
-			dest, err = store.Outside(dir, dest)
+			dest, err = tree.Outside(dir, dest)
 			if err != nil {
 				return nil, err
 			}

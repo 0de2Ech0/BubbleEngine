@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -56,8 +55,6 @@ type Recipe struct {
 	Root   string       `json:"root"`
 	Assets []Definition `json:"assets"`
 }
-
-var identifier = regexp.MustCompile("^[a-z][a-z0-9_]*$")
 
 func Digest(data []byte) string {
 	sum := sha256.Sum256(data)
@@ -370,4 +367,14 @@ func uniqueKeys(d *json.Decoder) error {
 	return err
 }
 
-func ValidID(name string) bool { return identifier.MatchString(name) }
+// ValidID accepts [a-z][a-z0-9_]*. Identifiers in references are ASCII.
+func ValidID(name string) bool {
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if 'a' <= c && c <= 'z' || i > 0 && (c == '_' || '0' <= c && c <= '9') {
+			continue
+		}
+		return false
+	}
+	return name != ""
+}

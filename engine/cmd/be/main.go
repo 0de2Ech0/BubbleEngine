@@ -5,15 +5,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/transfer"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
 
 const banner = "BubbleEngine"
+const release = "0.7.0-dev"
 
 const usage = `BubbleEngine · Go
   be --human COMMAND ...     中文摘要，默认输出 JSON。试试 be --human status --files
@@ -46,13 +50,22 @@ const usage = `BubbleEngine · Go
   be bind SLOT RULE.json     add a guarantee at its owner
   be unbind SLOT ID          withdraw a named guarantee
   be test --draft SLOT --from RECIPE    check one unpublished replacement
-  be test [--force] [--at SLOT] [--internal | --external]
+  be test [--force] [--at SLOT [--quick]] [--internal | --external]
           [--draft SLOT ...] [--tree] [--add SLOT:FILE ...] [--timeout 30s]
+          --quick selects related helpers only at a non-root site. Build remains project-wide.
   publish, adopt, derive, replace, mount, bind, unbind and adopt-check
   also accept --preview, --force and --timeout DURATION
   be export DIRECTORY        deliver native sources to a new directory
   be snapshot FILE [REF]     save the reachable assets for a new workspace
   be open FILE               expand a verified snapshot in an empty directory
+  be backup FILE | --preview    full private history, work files and records
+  be archive FILE [--sha256 DIGEST]   inspect without running project code
+  be restore FILE NEW_DIR --sha256 DIGEST [--owner NAME NEW_PROFILE]
+  be baseline OUT (--all | --empty | --have REF ...)   list verified releases
+  be bundle BASE --target REF (--all | --allow REF ...) [--history FIRST:LAST]
+            [--out NEW_FILE --confirm DIGEST]   preview by default
+  be receive BASE FILE [--from SOURCE --sha256 SHA256 [--confirm DIGEST]]
+  be deliveries              list local receipts and separate source branches
   be team init OWNER PROFILE
   be team grant PERSON TASK SLOT PROFILE [--review] [--limit pure|read|report|unknown] [--test-limit pure|read|report|unknown]
   be team narrow PERSON SLOT [--limit KIND] [--test-limit KIND] | be team revoke PERSON
@@ -67,13 +80,54 @@ const usage = `BubbleEngine · Go
 `
 
 type reply struct {
-	Schema int    `json:"schema"`
-	OK     bool   `json:"ok"`
-	Data   any    `json:"data,omitempty"`
-	Error  string `json:"error,omitempty"`
+	Schema       int           `json:"schema"`
+	OK           bool          `json:"ok"`
+	Data         any           `json:"data,omitempty"`
+	Error        string        `json:"error,omitempty"`
+	Observations *measurements `json:"observations,omitempty"`
 }
 
 type result map[string]any
+
+// A final check or write can fail after verification has finished. Keep
+// the report, but only return the operation's success fields on success.
+func (success result) afterCommit(report verify.Verification, err error) (any, error) {
+	if err != nil {
+		return report, err
+	}
+	success["verification"] = report
+	return success, nil
+}
+
+type measurements struct {
+	CommandMS int64 `json:"commandMs"`
+	verify.Observations
+}
+
+func (r reply) verification() (verify.Verification, bool) {
+	switch d := r.Data.(type) {
+	case verify.Verification:
+		return d, true
+	case result:
+		v, ok := d["verification"].(verify.Verification)
+		return v, ok
+	case map[string]any:
+		v, ok := d["verification"].(verify.Verification)
+		return v, ok
+	}
+	return verify.Verification{}, false
+}
+
+func response(data any, err error, duration time.Duration) reply {
+	out := reply{Schema: 1, OK: err == nil, Data: data}
+	if err != nil {
+		out.Error = err.Error()
+	}
+	if v, ok := out.verification(); ok && v.Observations != nil {
+		out.Observations = &measurements{CommandMS: duration.Milliseconds(), Observations: *v.Observations}
+	}
+	return out
+}
 
 func main() {
 	args := os.Args[1:]
@@ -85,15 +139,13 @@ func main() {
 		fmt.Print(usage)
 		return
 	}
+	start := time.Now()
 	dir, err := os.Getwd()
 	var data any
 	if err == nil {
 		data, err = Run(dir, args)
 	}
-	out := reply{Schema: 1, OK: err == nil, Data: data}
-	if err != nil {
-		out.Error = err.Error()
-	}
+	out := response(data, err, time.Since(start))
 	if brief {
 		_, err = fmt.Print(human(args[0], out))
 	} else {
@@ -113,6 +165,9 @@ func Run(dir string, args []string) (any, error) {
 		return nil, fmt.Errorf("missing command")
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd == "archive" || cmd == "restore" {
+		return archiveCommand(cmd, rest)
+	}
 	if cmd == "target" {
 		return targetCommand(dir, rest)
 	}
@@ -146,6 +201,19 @@ func Run(dir string, args []string) (any, error) {
 	}
 	state := r.State
 	switch cmd {
+	case "baseline", "bundle", "receive", "deliveries":
+		return exchangeCommand(r, cmd, rest)
+	case "backup":
+		if len(rest) != 1 || rest[0] == "" {
+			return nil, fmt.Errorf("backup FILE | --preview")
+		}
+		if rest[0] == "--preview" {
+			return transfer.Backup(r, "", release)
+		}
+		if strings.HasPrefix(rest[0], "--") {
+			return nil, fmt.Errorf("unknown backup option %q", rest[0])
+		}
+		return transfer.Backup(r, rest[0], release)
 	case "snapshot":
 		if len(rest) == 1 {
 			return r.SaveSnapshot(rest[0], state.Root)
@@ -330,8 +398,6 @@ func startProject(r *store.Repo, action, root string) (any, error) {
 	if err != nil {
 		return report, err
 	}
-	if err := r.Commit(action, root, root, emit.View{}, v); err != nil {
-		return nil, err
-	}
-	return result{"root": root, "verification": report}, nil
+	err = r.Commit(action, root, root, emit.View{}, v)
+	return result{"root": root}.afterCommit(report, err)
 }

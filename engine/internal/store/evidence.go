@@ -19,6 +19,25 @@ type sealedEvidence struct {
 	Sum  string   `json:"sha256"`
 }
 
+func decodeEvidence(raw []byte) (sealedEvidence, bool) {
+	var e sealedEvidence
+	ok := model.Decode(raw, &e) == nil && e.Book.Items != nil && model.Digest(model.Encode(e.Book)) == e.Sum
+	return e, ok
+}
+
+// HistoricalEvidence retains the old environment and results for inspection.
+// A reservation is transient and can never be checkpointed as a completed run.
+func HistoricalEvidence(raw []byte) ([]byte, error) {
+	e, ok := decodeEvidence(raw)
+	if !ok {
+		return nil, fmt.Errorf("invalid evidence index; revalidate locally first")
+	}
+	if e.Book.Ticket != "" {
+		return nil, fmt.Errorf("unfinished verification; wait for the writer or rerun be test --force on trusted code")
+	}
+	return model.Encode(e), nil
+}
+
 func (r *Repo) evidence() (evidence, error) {
 	file, err := tree.CheckedPath(r.meta(""), "evidence.json")
 	if err != nil {
@@ -28,8 +47,8 @@ func (r *Repo) evidence() (evidence, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return evidence{}, err
 	}
-	var e sealedEvidence
-	if err != nil || model.Decode(raw, &e) != nil || e.Book.Items == nil || model.Digest(model.Encode(e.Book)) != e.Sum {
+	e, ok := decodeEvidence(raw)
+	if err != nil || !ok {
 		return evidence{Items: map[string][]byte{}}, nil
 	}
 	return e.Book, nil
