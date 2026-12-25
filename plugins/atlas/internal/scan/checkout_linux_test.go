@@ -1,9 +1,11 @@
-package main
+package scan
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"example.org/be-atlas/internal/analysis"
 )
 
 func TestNeverReadsThroughLinks(t *testing.T) {
@@ -18,11 +20,11 @@ func TestNeverReadsThroughLinks(t *testing.T) {
 		}
 	}
 	f := fixtureFile("ok", ".", false)
-	s, err := compareCheckout(root, map[string]file{"link": f, "dir/value": f})
+	s, err := compareCheckout(root, analysis.Files{"link": f, "dir/value": f})
 	if err != nil || s.Matched != 0 || len(s.Drift) != 2 || s.Special != 1 {
 		t.Fatal(s, err)
 	}
-	if _, err := compareCheckout(filepath.Join(root, "dir"), map[string]file{"value": f}); err == nil {
+	if _, err := compareCheckout(filepath.Join(root, "dir"), analysis.Files{"value": f}); err == nil {
 		t.Fatal("root link was followed")
 	}
 }

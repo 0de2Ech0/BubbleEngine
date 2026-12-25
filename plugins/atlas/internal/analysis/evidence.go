@@ -1,4 +1,4 @@
-package main
+package analysis
 
 import "slices"
 
@@ -26,7 +26,7 @@ type estimate struct {
 	Reusable int `json:"reusable"`
 }
 
-func assess(v view, r report) evidence {
+func assess(v view, r Report) evidence {
 	e := evidence{Status: "unknown", Checkout: "unknown"}
 	if c := r.Checkout; c != nil {
 		e.Checkout = "different"

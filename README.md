@@ -118,6 +118,7 @@ This Atlas view from an earlier run shows which packages a change affects and ho
 | Composition, versions and recovery | [Project model](engine/docs/model.md) · [Pinned roots and recovery](engine/docs/rebuild.md) |
 | Tests, runtime policies and supported features | [Parcel shop](samples/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
 | Drafts, permissions and reviews | [CLI](engine/docs/cli.md) · [Atlas and Guard](docs/工具协议.md) |
+| Building a multi-component plugin | [Atlas source](plugins/atlas/) · [Checkout wiring and test reuse](docs/验证.md#atlas-多组件插件样板) |
 | Hosts and build targets | [Windows and Linux](samples/platform/README.md) |
 
 ## Technical report and citation
@@ -141,6 +142,10 @@ We’re also exploring these questions. There’s no release schedule yet.
 - **Contract guarantees.** Can consumers specify when they need tests, static analysis, checks on every call or enforcement by the execution environment? Trace which restrictions nested components inherit and which operations a caller may delegate.
 - **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
 - **Verification and reuse.** Compare incremental checks with full reruns. In projects that share one implementation across many sites, measure how much work it takes to change, verify and roll back a version.
+- **Full docs, stable protocols and Agent Skills.** Once the core semantics settle, expand the architecture, programming model and CLI guides, stabilize four extension protocols (read-only views and observation receipts, validators and observers, language adapters and entry coverage, and platform isolation verification) with an official conformance suite, and publish a standard Skill repository for coding agents.
+- **Official Clean quality plugin.** Separate quality diagnostics from `Atlas` into a read-only plugin that consumes `be view` and `observations` for Clean Architecture, Clean Code and Clean Test recommendations without adding admission overhead to the kernel.
+- **Boundary-level debugging.** Explore failure attribution across contract phases, single-Bubble partial expansion (minimal type closure, stubbed `need` ports, toggleable contract wrappers and handoff to native debuggers), and pure `BED` debug statements that run only in debug mode and are stripped with preserved line numbers on release export.
+- **Community directions.** See [Contributing](CONTRIBUTING.md) for core boundaries, non-goals and areas open to community contributors, including macOS host testing and maintenance, incremental adoption for legacy codebases, additional language adapters, policy packs, platform sandboxes, IDE plugins and external automation tools.
 
 If there’s demand, we’ll also test a third build target, benchmark large checkouts and measure the overhead of tracing calls and isolating components.
 

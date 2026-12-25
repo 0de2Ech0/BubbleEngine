@@ -1,4 +1,4 @@
-package main
+package analysis
 
 import (
 	"bytes"
@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// Keep the review note short, deterministic and safe for Markdown tables.
-// Nothing is sent. A receipt here is context for humans, never BE evidence.
-func inline(s string) string {
+var inlineEscapes = strings.NewReplacer("\n", " ", "\r", " ", "|", "¦", "`", "′")
+
+// Inline escapes an untrusted value for a Markdown code span in a table.
+func Inline(s string) string {
 	if s == "" {
 		return "—"
 	}
-	s = strings.NewReplacer("\n", " ", "\r", " ", "|", "¦", "`", "′").Replace(s)
-	return "`" + s + "`"
+	return "`" + inlineEscapes.Replace(s) + "`"
 }
 
 // Only exact test IDs represent a top-level obligation. Subtests remain
@@ -58,25 +58,27 @@ func claimChanges(prev, next snapshot) []string {
 	var edits []string
 	for key, v := range a {
 		if x, ok := b[key]; !ok {
-			edits = append(edits, "移除 "+inline(key))
+			edits = append(edits, "移除 "+Inline(key))
 		} else if x != v {
-			edits = append(edits, "调整 "+inline(key))
+			edits = append(edits, "调整 "+Inline(key))
 		}
 	}
 	for key := range b {
 		if _, ok := a[key]; !ok {
-			edits = append(edits, "新增 "+inline(key))
+			edits = append(edits, "新增 "+Inline(key))
 		}
 	}
 	slices.Sort(edits)
 	return edits
 }
-func note(v view, r report) []byte {
+
+// Note formats the review summary. Receipts here inform readers and never populate BE evidence.
+func Note(v View, r Report) []byte {
 	var buf bytes.Buffer
 	line := func(format string, args ...any) { fmt.Fprintf(&buf, format+"\n", args...) }
-	line("## BE 架构审阅 · %s\n", inline(v.Module))
+	line("## BE 架构审阅 · %s\n", Inline(v.Module))
 	if v.Previous != nil {
-		line("%s → %s\n", inline(v.Previous.Root), inline(v.Root))
+		line("%s → %s\n", Inline(v.Previous.Root), Inline(v.Root))
 		ancestors, generated := 0, 0
 		for _, c := range v.Changes {
 			if c.Kind == "ancestor" {
@@ -93,7 +95,7 @@ func note(v view, r report) []byte {
 			line("| 位置 | 变化 | 原引用 | 候选引用 |")
 			line("|---|---|---|---|")
 			for _, c := range v.Changes {
-				line("| %s | %s | %s | %s |", inline(c.Slot), inline(c.Kind), inline(short(c.Before)), inline(short(c.After)))
+				line("| %s | %s | %s | %s |", Inline(c.Slot), Inline(c.Kind), Inline(short(c.Before)), Inline(short(c.After)))
 			}
 			line("")
 		}
@@ -107,12 +109,12 @@ func note(v view, r report) []byte {
 					line("- 另有 %d 条路径，详见完整视图。", len(r.Impact)-i)
 					break
 				}
-				line("- %s · %s · %s", inline(strings.Join(p.Path, " → ")), inline(p.Kind), inline(p.Package))
+				line("- %s · %s · %s", Inline(strings.Join(p.Path, " → ")), Inline(p.Kind), Inline(p.Package))
 			}
 			line("")
 		}
 	} else {
-		line("%s · 单一选择，未作差异比较。\n", inline(v.Root))
+		line("%s · 单一选择，未作差异比较。\n", Inline(v.Root))
 	}
 	if c := r.Checkout; c != nil {
 		line("### 签出文件核对\n")
@@ -122,7 +124,7 @@ func note(v view, r report) []byte {
 			if d.Generated {
 				origin = "生成"
 			}
-			line("- %s · %s · %s · %s", inline(d.Path), inline(d.Owner), origin, inline(d.Kind))
+			line("- %s · %s · %s · %s", Inline(d.Path), Inline(d.Owner), origin, Inline(d.Kind))
 		}
 		if len(c.Drift) > 0 {
 			line("")
@@ -130,7 +132,7 @@ func note(v view, r report) []byte {
 	}
 	line("### 核验\n")
 	for _, d := range v.Withdrawals {
-		line("- **待显式撤回** %s", inline(d))
+		line("- **待显式撤回** %s", Inline(d))
 	}
 	blocked := 0
 	for _, f := range v.Architecture {
@@ -142,7 +144,7 @@ func note(v view, r report) []byte {
 		if f.Port != "" {
 			at += "." + f.Port
 		}
-		line("- **架构受阻** %s → %s · %s", inline(f.Owner+"/"+f.Rule), inline(at), inline(f.Reason))
+		line("- **架构受阻** %s → %s · %s", Inline(f.Owner+"/"+f.Rule), Inline(at), Inline(f.Reason))
 	}
 	if len(v.Architecture) == 0 {
 		line("- 未配置架构检查。")
@@ -161,7 +163,7 @@ func note(v view, r report) []byte {
 		if a.Success {
 			ok = "操作成功"
 		}
-		line("- 所附回执显示%s，范围 %s，模式 %s。顶层必验 %d 项，实跑 %d 项，复用 %d 项。", ok, inline(strings.Join(a.Scope, ",")), inline(a.Mode), len(a.Required), declarations(a.Required, a.Ran), declarations(a.Required, a.Reused))
+		line("- 所附回执显示%s，范围 %s，模式 %s。顶层必验 %d 项，实跑 %d 项，复用 %d 项。", ok, Inline(strings.Join(a.Scope, ",")), Inline(a.Mode), len(a.Required), declarations(a.Required, a.Ran), declarations(a.Required, a.Reused))
 		line("- 含子测试的事件数为实跑 %d，复用 %d，失败 %d，跳过 %d。另有 %d 项受阻。", len(a.Ran), len(a.Reused), len(a.Failed), len(a.Skipped), len(a.Blocked))
 		e := assess(v, r)
 		line("- %s。未运行 %d 项。", outcome[e.Status], len(a.NotRun))

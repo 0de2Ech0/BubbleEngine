@@ -15,8 +15,10 @@ jobs:
         include:
           - os: ubuntu-latest
             options: '--template-cycle'
+            rates: '--dual'
           - os: windows-latest
             options: ''
+            rates: ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -41,6 +43,11 @@ jobs:
           CGO_ENABLED: '0'
           GOTELEMETRY: 'off'
         run: python -B -X utf8 examples/check.py ../be-check ${{ matrix.options }}
+      - name: Check the Python tariff, native export and rollback
+        run: python -B -X utf8 examples/python_rates/run.py ../be-rates ${{ matrix.rates }}
+      - name: Check rejected tariff replacements
+        if: runner.os == 'Linux'
+        run: python -B -X utf8 examples/python_rates/refusals.py ../be-refusals --be ../be-rates/be
       - name: Check for unexpected edits
         shell: bash
         run: |

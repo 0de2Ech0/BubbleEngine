@@ -1,13 +1,19 @@
-package main
+// Package analysis interprets Atlas inputs without consulting a filesystem or running code.
+package analysis
 
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path"
 	"slices"
 	"strings"
 )
+
+// Keep the wire names visible to encoding/json, including in type errors.
+// Aliases expose only the parts of the projection needed by other packages.
+type View = view
+type Receipt = receipt
+type File = file
 
 // A partial reader for the public v1 projection. New display fields may be
 // ignored. The engine supplies impact, architecture decisions and forecasts.
@@ -32,7 +38,7 @@ type snapshot struct {
 	Positions    []position
 	Assets       map[string]asset
 	Sources      map[string]map[string]file
-	Files        map[string]file
+	Files        Files
 	Graph        struct{ Packages map[string]unit }
 }
 type position struct{ Slot, Ref, Role string }
@@ -85,25 +91,15 @@ type receipt struct {
 	proposal                  json.RawMessage
 }
 
-func readReceipt(name, root string) (*receipt, error) {
-	return readResult(name, root, false)
-}
-
-func readResult(name, root string, allowRefusal bool) (*receipt, error) {
-	if name == "" {
-		return nil, nil
-	}
-	data, err := os.ReadFile(name)
-	if err != nil {
-		return nil, err
-	}
+// DecodeReceipt associates a verification (or an explicitly allowed refusal) with one root.
+func DecodeReceipt(data []byte, root string, allowRefusal bool) (*Receipt, error) {
 	var r struct {
 		Schema int
 		OK     *bool
 		Data   json.RawMessage
 		Error  string
 	}
-	if err = json.Unmarshal(data, &r); err != nil {
+	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, err
 	}
 	if r.Schema != 1 || r.OK == nil {
@@ -118,7 +114,7 @@ func readResult(name, root string, allowRefusal bool) (*receipt, error) {
 		Scope                      []string
 		Preview, Committed         bool
 	}
-	if err = json.Unmarshal(r.Data, &nested); err != nil {
+	if err := json.Unmarshal(r.Data, &nested); err != nil {
 		return nil, err
 	}
 	if len(nested.Verification) > 0 && string(nested.Verification) != "null" {
@@ -135,7 +131,7 @@ func readResult(name, root string, allowRefusal bool) (*receipt, error) {
 		}
 	}
 	var proof receipt
-	if err = json.Unmarshal(r.Data, &proof); err != nil {
+	if err := json.Unmarshal(r.Data, &proof); err != nil {
 		return nil, err
 	}
 	if proof.Root != root || proof.Mode == "" || len(proof.Scope) == 0 || proof.Environment == "" {
@@ -176,34 +172,31 @@ func (s snapshot) validate() error {
 	return nil
 }
 
-func readView(name string, withPage bool) (view, json.RawMessage, error) {
+// DecodeView validates the projection and optionally prepares a baseline-free page payload.
+func DecodeView(data []byte, withPage bool) (View, json.RawMessage, error) {
 	var v view
-	data, err := os.ReadFile(name)
-	if err != nil {
-		return v, nil, err
-	}
-	if err = json.Unmarshal(data, &v); err != nil {
+	if err := json.Unmarshal(data, &v); err != nil {
 		return v, nil, err
 	}
 	if v.Version != 1 {
 		return v, nil, fmt.Errorf("expected be view v1, got %d", v.Version)
 	}
-	if err = v.validate(); err != nil {
+	if err := v.validate(); err != nil {
 		return v, nil, err
 	}
 	if v.Previous != nil {
-		if err = v.Previous.validate(); err != nil {
+		if err := v.Previous.validate(); err != nil {
 			return v, nil, err
 		}
 	}
 	// Never include the proposal baseline in a page prepared for review.
 	var display map[string]json.RawMessage
-	if err = json.Unmarshal(data, &display); err != nil {
+	if err := json.Unmarshal(data, &display); err != nil {
 		return v, nil, err
 	}
 	if b, ok := display["baseline"]; ok {
 		var current struct{ Base, Head string }
-		if err = json.Unmarshal(b, &current); err != nil {
+		if err := json.Unmarshal(b, &current); err != nil {
 			return v, nil, err
 		}
 		v.selected = current.Base == v.Root && v.ProposalSHA256 == ""
@@ -213,8 +206,8 @@ func readView(name string, withPage bool) (view, json.RawMessage, error) {
 	if !withPage {
 		return v, nil, nil
 	}
-	data, err = json.Marshal(display)
-	return v, data, err
+	page, err := json.Marshal(display)
+	return v, page, err
 }
 
 type count struct {
@@ -230,6 +223,9 @@ type size struct {
 	Definitions  int                 `json:"definitions"`
 	Declarations int                 `json:"declarations"`
 }
+
+// HandwrittenGo applies the same file classification as the size report.
+func (f file) HandwrittenGo(name string) bool { return category(name, f) == "go" }
 
 func category(name string, f file) string {
 	switch {
@@ -251,6 +247,7 @@ func category(name string, f file) string {
 		return "other"
 	}
 }
+
 func measure(s snapshot) size {
 	result := size{Categories: map[string][3]count{}}
 	add := func(set map[string]file, mode int, total *count) {

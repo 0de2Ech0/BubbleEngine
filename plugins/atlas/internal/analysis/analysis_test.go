@@ -1,10 +1,6 @@
-package main
+package analysis
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -23,6 +19,7 @@ func TestDistinctVersionAndPhysicalCounts(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
 func TestPathsFollowOnlyDirectTestImports(t *testing.T) {
 	u := map[string]unit{"a": {Owner: "app", TestImports: []string{"b"}}, "b": {Owner: "logic", Imports: []string{"c"}, TestImports: []string{"d"}}, "c": {Owner: "leaf"}, "d": {Owner: "fixture"}}
 	if got := route("a", u, map[string]bool{"leaf": true}, "after"); got.Kind != "test" || !reflect.DeepEqual(got.Path, []string{"app", "logic", "leaf"}) {
@@ -30,26 +27,5 @@ func TestPathsFollowOnlyDirectTestImports(t *testing.T) {
 	}
 	if got := route("a", u, map[string]bool{"fixture": true}, "after"); got.Path != nil {
 		t.Fatal(got)
-	}
-}
-func TestLocalPageAndExactReceipt(t *testing.T) {
-	raw := json.RawMessage(`{"doc":"</script><p>private" }`)
-	output, err := render(raw, report{})
-	if err != nil || bytes.Contains(output, []byte("</script><p>private")) || bytes.Contains(output, []byte("/*DATA*/")) {
-		t.Fatal("unsafe embedding", err)
-	}
-	path := filepath.Join(t.TempDir(), "result.json")
-	if err := os.WriteFile(path, []byte(`{"schema":1,"ok":false,"data":{"verification":{"root":"v2","scope":["."],"environment":"e","mode":"all","failed":["t"]}}}`), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readReceipt(path, "v1"); err == nil {
-		t.Fatal("accepted different version")
-	}
-	actual, err := readReceipt(path, "v2")
-	if err != nil || actual.Success || len(actual.Failed) != 1 {
-		t.Fatal(actual, err)
-	}
-	if err := save(path, output); err == nil {
-		t.Fatal("overwrote receipt")
 	}
 }

@@ -1,4 +1,5 @@
-package main
+// Package scan checks a detached tree against the file summaries of a BE view.
+package scan
 
 import (
 	"bytes"
@@ -11,38 +12,21 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"example.org/be-atlas/internal/analysis"
 )
 
-type difference struct {
-	Path      string `json:"path"`
-	Owner     string `json:"owner"`
-	Generated bool   `json:"generated"`
-	Kind      string `json:"kind"`
-}
-
-type checkout struct {
-	Total   int          `json:"total"`
-	Matched int          `json:"matched"`
-	Extra   int          `json:"extra"`
-	Special int          `json:"special"`
-	Drift   []difference `json:"drift"`
-}
-
-func metadata(part string) bool {
-	return strings.EqualFold(part, ".bubble") || strings.EqualFold(part, ".git")
-}
-
-// Only regular files reached by walking the chosen directory are opened.
+// Inspect visits only regular files reached by walking the chosen directory.
 // A path from a view is never used to address a file. Local, quiet trees
 // are assumed, as the read-only report cannot lock a detached checkout.
-func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkout, error) {
+func Inspect(dir string, expected analysis.Files, observe analysis.ObserveSource) (*analysis.Checkout, error) {
 	if len(expected) == 0 {
 		return nil, fmt.Errorf("no file summaries in view")
 	}
 	for name, f := range expected {
 		raw, err := hex.DecodeString(f.SHA256)
 		if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, ":\\") ||
-			slices.ContainsFunc(strings.Split(name, "/"), metadata) || !filepath.IsLocal(name) ||
+			slices.ContainsFunc(strings.Split(name, "/"), analysis.Metadata) || !filepath.IsLocal(name) ||
 			err != nil || len(raw) != sha256.Size || f.Owner == "" || f.Bytes < 0 {
 			return nil, fmt.Errorf("invalid file summary %q", name)
 		}
@@ -51,11 +35,12 @@ func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkou
 	if err != nil || root.Mode().Type() != fs.ModeDir {
 		return nil, fmt.Errorf("expected a readable checkout directory, no links")
 	}
-	result := &checkout{Total: len(expected)}
-	pending := map[string]string{}
+	result := &analysis.Checkout{Total: len(expected)}
+	pending := make(map[string]string, len(expected))
 	for name := range expected {
 		pending[name] = "missing"
 	}
+	var reader fileReader
 	err = filepath.WalkDir(filepath.Clean(dir), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("cannot inspect checkout")
@@ -67,7 +52,7 @@ func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkou
 		if name == "." {
 			return nil
 		}
-		if metadata(entry.Name()) {
+		if analysis.Metadata(entry.Name()) {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}
@@ -93,10 +78,10 @@ func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkou
 			result.Extra++
 		default:
 			var body *bytes.Buffer
-			if q != nil && category(name, f) == "go" {
+			if observe != nil && f.HandwrittenGo(name) {
 				body = new(bytes.Buffer)
 			}
-			same, err := matches(path, entry, f, body)
+			same, err := reader.matches(path, entry, f, body)
 			if err != nil {
 				return fmt.Errorf("cannot compare tracked file %s", name)
 			}
@@ -104,7 +89,7 @@ func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkou
 				delete(pending, name)
 				result.Matched++
 				if body != nil {
-					q.source(name, body.Bytes())
+					observe(name, body.Bytes())
 				}
 			} else {
 				pending[name] = "modified"
@@ -117,13 +102,16 @@ func inspectCheckout(dir string, expected map[string]file, q *quality) (*checkou
 	}
 	for name, kind := range pending {
 		f := expected[name]
-		result.Drift = append(result.Drift, difference{name, f.Owner, f.Generated, kind})
+		result.Drift = append(result.Drift, analysis.Difference{Path: name, Owner: f.Owner, Generated: f.Generated, Kind: kind})
 	}
-	slices.SortFunc(result.Drift, func(a, b difference) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(result.Drift, func(a, b analysis.Difference) int { return strings.Compare(a.Path, b.Path) })
 	return result, nil
 }
 
-func matches(path string, entry fs.DirEntry, expected file, body *bytes.Buffer) (bool, error) {
+// One sequential walk shares read scratch. Each observed body keeps its own bytes.
+type fileReader struct{ scratch []byte }
+
+func (r *fileReader) matches(path string, entry fs.DirEntry, expected analysis.File, body *bytes.Buffer) (bool, error) {
 	stat, err := entry.Info()
 	if err != nil {
 		return false, err
@@ -145,7 +133,11 @@ func matches(path string, entry fs.DirEntry, expected file, body *bytes.Buffer) 
 	if body != nil {
 		w = io.MultiWriter(hash, body)
 	}
-	if _, err = io.Copy(w, io.LimitReader(f, stat.Size()+1)); err != nil {
+	// Match io.Copy's 32 KiB cap and allow the extra byte in the read limit.
+	if n := min(expected.Bytes, 32*1024-1) + 1; n > len(r.scratch) {
+		r.scratch = make([]byte, n)
+	}
+	if _, err = io.CopyBuffer(w, io.LimitReader(f, stat.Size()+1), r.scratch); err != nil {
 		return false, err
 	}
 	return hex.EncodeToString(hash.Sum(nil)) == expected.SHA256, nil

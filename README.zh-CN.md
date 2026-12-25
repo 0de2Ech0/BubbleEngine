@@ -105,6 +105,7 @@ python -B -X utf8 examples/exchange.py ../be-transfer
 | 组合、选版和恢复 | [工程模型](engine/docs/model.md) · [固定根与恢复](engine/docs/rebuild.md) |
 | 测试、运行期策略及支持范围 | [包裹商店](samples/freight/README.md) · [契约与检查](engine/docs/checks.md) |
 | 草稿、权限和审阅 | [命令说明](engine/docs/cli.md) · [Atlas 与 Guard](docs/工具协议.md) |
+| 多组件插件样板 | [Atlas 源码](plugins/atlas/) · [签出接线与测试复用](docs/验证.md#atlas-多组件插件样板) |
 | 宿主与目标平台 | [Windows 与 Linux](samples/platform/README.md) |
 
 ## 技术报告与引用
@@ -128,6 +129,10 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 - **契约保证。** 使用方能否分别要求样例测试、静态分析、逐次调用检查或执行环境强制限制？还要追踪子组件继承了哪些限制，以及调用方可以委托哪些操作。
 - **架构演进。** 区分类型引用和实际调用，分清改名、替换与位置迁移，识别遗留、新增和复发的违规。
 - **验证与复用。** 对照增量验证和全量重跑的结果。在多个位置共用同一实现的真实工程中，衡量改动、验证和回退各需多少工作。
+- **完整产品文档、稳定协议与 Agent Skill。** 核心语义收敛后，系统完善架构、编程模型与 CLI 手册，冻结四大扩展协议（只读视图与观测回执、验证器与观察器、语言适配器与入口覆盖、平台隔离核验）并配套官方一致性反例测试集，同时提供面向 Coding Agent 的标准 Skill 仓库。
+- **官方 Clean 质量插件。** 与 `Atlas` 分离职责，基于 `be view` 和 `observations` 提供只读的 Clean Architecture / Clean Code / Clean Test 诊断建议，不进入内核准入路径。
+- **边界级调试。** 探索契约与三相失败归责、单 Bubble「半展开」（保留纯类型最小闭包、对 `need` 端口桩化、可开关契约壳并交棒原生调试器），以及仅在调试态生效、正式导出自动剔除并保留行号的纯 `BED` 调试标记语句。
+- **社区共建。** 有关核心边界、Non-Goals，以及欢迎社区认领的方向（macOS 宿主验证与维护、存量工程渐进治理、更多语言适配器、策略包、平台沙箱、IDE 插件与外围自动化工具），见[参与说明](CONTRIBUTING.md)。
 
 后续视实际需求，再试验第三个构建目标和大批量签出，并测量调用观测与隔离执行的成本。
 
