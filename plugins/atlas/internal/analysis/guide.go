@@ -1,11 +1,10 @@
-package main
+package analysis
 
 import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"slices"
 	"strings"
 )
@@ -21,7 +20,8 @@ type claim struct {
 	Binding                        declaration
 }
 
-type guide struct {
+// Guide describes each matching site and the evidence available for the selected view.
+type Guide struct {
 	Query          string   `json:"query"`
 	Root           string   `json:"root"`
 	Stage          string   `json:"stage"`
@@ -74,11 +74,8 @@ type requirement struct {
 	Test   string            `json:"test,omitempty"`
 }
 
-func (g *guide) checkProposal(file string, v view, a *receipt) error {
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		return err
-	}
+// CheckProposal matches the original bytes against both preview and receipt when available.
+func (g *Guide) CheckProposal(raw []byte, v View, a *Receipt) error {
 	hash := fmt.Sprintf("%x", sha256.Sum256(raw))
 	if v.ProposalSHA256 != "" && hash != v.ProposalSHA256 {
 		return fmt.Errorf("proposal bytes do not match the preview")
@@ -175,8 +172,9 @@ func endpoint(slot, port string) string {
 	return slot + "." + port
 }
 
-func locate(v view, r report, query string) (*guide, error) {
-	g := &guide{Query: query, Root: v.Root, Stage: "reference", ProposalSHA256: v.ProposalSHA256}
+// Locate resolves an endpoint, slot or file, preserving all ambiguous candidates.
+func Locate(v View, r Report, query string) (*Guide, error) {
+	g := &Guide{Query: query, Root: v.Root, Stage: "reference", ProposalSHA256: v.ProposalSHA256}
 	if v.ProposalSHA256 != "" {
 		g.Stage = "preview"
 	} else if v.selected {
@@ -263,7 +261,7 @@ func (s *site) describe(v view, refs map[string]string) error {
 	}
 	for _, d := range v.Architecture {
 		if d.At == s.Owner && (d.Port == s.Port || d.Port == "") {
-			x := rule{Owner: d.Owner, Ref: refs[d.Owner], ID: d.Rule, Part: display(d.Part), Status: d.Status, Reason: display(d.Reason), Check: d.Version}
+			x := rule{Owner: d.Owner, Ref: refs[d.Owner], ID: d.Rule, Part: Display(d.Part), Status: d.Status, Reason: Display(d.Reason), Check: d.Version}
 			// Classify the fact before redacting any private diagnostic text.
 			if raw, ok := strings.CutPrefix(d.Reason, "missing "); ok && d.Status == "reject" {
 				var fact struct{ Kind, Timing string }
@@ -332,7 +330,7 @@ func bindingAt(v view, refs map[string]string, f map[string]string) (requirement
 		if len(d.With) > 0 {
 			b.With = map[string]string{}
 			for key, value := range d.With {
-				b.With[key] = display(value)
+				b.With[key] = Display(value)
 			}
 		}
 	}

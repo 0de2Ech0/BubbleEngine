@@ -1,63 +1,30 @@
-package main
+package analysis
 
 import (
 	"bytes"
 	"fmt"
-	"net/url"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
 )
 
-type guidePaths struct{ view, receipt, proposal, checkout, out string }
-
-func resolved(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	return filepath.EvalSymlinks(absolute)
+// Links contains only local, escaped targets prepared by the caller.
+// A nil optional input was not supplied. An empty target keeps the label without a link.
+type Links struct {
+	View              string
+	Receipt, Proposal *string
+	Files             map[string]string
 }
 
-func (p guidePaths) checkOutputs(other ...string) error {
-	root := ""
-	if p.checkout != "" {
-		real, err := resolved(p.checkout)
-		if err != nil {
-			return err
-		}
-		root = real
+func link(label, target string) string {
+	if target == "" {
+		return label
 	}
-	for _, name := range append(other, p.out) {
-		if name == "" {
-			continue
-		}
-		dir, err := resolved(filepath.Dir(name))
-		if err != nil {
-			return err
-		}
-		for {
-			if root != "" && strings.EqualFold(root, dir) {
-				return fmt.Errorf("write guide outputs outside the checkout")
-			}
-			if _, err := os.Lstat(filepath.Join(dir, ".bubble")); !os.IsNotExist(err) {
-				return fmt.Errorf("write guide outputs outside BE workspaces")
-			}
-			next := filepath.Dir(dir)
-			if next == dir {
-				break
-			}
-			dir = next
-		}
-	}
-	return nil
+	return "[" + label + "](" + target + ")"
 }
 
-// Do not render control characters, bidi overrides or absolute paths from
-// diagnostics. Identifiers are also escaped inside Markdown code spans.
-func display(s string) string {
+// Display strips control characters and suppresses diagnostics containing absolute paths.
+func Display(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.IsSpace(r) {
 			return ' '
@@ -74,7 +41,9 @@ func display(s string) string {
 	}
 	return strings.TrimSpace(s)
 }
-func guideCode(s string) string { return inline(display(s)) }
+
+func guideCode(s string) string { return Inline(Display(s)) }
+
 func names(items []string) string {
 	if len(items) == 0 {
 		return "未见"
@@ -86,38 +55,12 @@ func names(items []string) string {
 	return strings.Join(words, "、")
 }
 
-// Only link to inputs below the note's directory. Avoid disclosing any
-// host parent directory or interpreting user data as Markdown or a URL.
-func (p guidePaths) link(label, destination string) string {
-	if destination == "" {
+func (p Links) file(name string, checked bool) string {
+	label := guideCode(name)
+	if !checked {
 		return label
 	}
-	base, err := filepath.Abs(filepath.Dir(p.out))
-	if err != nil {
-		return label
-	}
-	target, err := filepath.Abs(destination)
-	if err != nil {
-		return label
-	}
-	rel, err := filepath.Rel(base, target)
-	if err != nil || !filepath.IsLocal(rel) || rel == "." {
-		return label
-	}
-	parts := strings.Split(filepath.ToSlash(rel), "/")
-	for i, segment := range parts {
-		if segment == "." || segment == ".." || metadata(segment) || strings.ContainsAny(segment, "\\:") || display(segment) != segment {
-			return label
-		}
-		parts[i] = url.PathEscape(segment)
-	}
-	return "[" + label + "](" + strings.Join(parts, "/") + ")"
-}
-func (p guidePaths) file(name string, checked bool) string {
-	if checked && p.checkout != "" && filepath.IsLocal(name) && !strings.ContainsAny(name, ":\\[]") {
-		return p.link(guideCode(name), filepath.Join(p.checkout, filepath.FromSlash(name)))
-	}
-	return guideCode(name)
+	return link(label, p.Files[name])
 }
 
 var outcome = map[string]string{
@@ -156,7 +99,8 @@ func groupRules(rules []rule) []ruleGroup {
 	return groups
 }
 
-func (g guide) markdown(p guidePaths) []byte {
+// Markdown renders the handoff using the already-resolved link targets.
+func (g Guide) Markdown(p Links) []byte {
 	var buf bytes.Buffer
 	line := func(format string, args ...any) { fmt.Fprintf(&buf, format+"\n", args...) }
 	e := g.Evidence
@@ -207,12 +151,12 @@ func (g guide) markdown(p guidePaths) []byte {
 		}
 		line("")
 	}
-	source := p.link("查看视图", p.view)
-	if p.proposal != "" {
-		source += "、" + p.link("对照提案", p.proposal)
+	source := link("查看视图", p.View)
+	if p.Proposal != nil {
+		source += "、" + link("对照提案", *p.Proposal)
 	}
-	if p.receipt != "" {
-		source += "、" + p.link("核对回执", p.receipt)
+	if p.Receipt != nil {
+		source += "、" + link("核对回执", *p.Receipt)
 	}
 	line("**下一步**　%s。先查持有者资产的 `bindings`，再按目标查 `architecture` 与 `claims`。\n", source)
 	line("### 验证与来源\n")

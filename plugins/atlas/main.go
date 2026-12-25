@@ -12,7 +12,7 @@ const version = "0.7.0-dev"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, name, err)
+		fmt.Fprintln(os.Stderr, name, diagnostic(err))
 		os.Exit(2)
 	}
 }

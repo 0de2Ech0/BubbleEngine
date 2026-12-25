@@ -50,21 +50,68 @@ def forbidden_import(tool, project, rule, slot, path, mode):
     test = mode == "test"
     scratch = project / "internal" / slot / ("forbidden_test.go" if test else "forbidden.go")
     package = slot + ("_test" if test else "")
-    with scratch.open("x", encoding="utf8", newline="\n") as output:
-        output.write(f'package {package}\nimport _ "{path}"\n')
+    source = f'package {package}\nimport _ "{path}"\n'.encode()
+    with scratch.open("xb") as output:
+        output.write(source)
     try:
         reply = json.loads(run(project, tool, "test", "--draft", slot,
                                "--add", f"{slot}:{scratch.name}", expect=3))
         rejected = reply["data"]
         expected = dict(at=slot, kind="dependency", mode=mode, path=path)
-        require(not reply["ok"] and not rejected["ran"] and any(
+        require(not reply["ok"] and not rejected["ran"] and not rejected.get("processes") and any(
             x["owner"] == "." and x["rule"] == rule and x["at"] == slot and x["status"] == "reject"
             and json.loads(x["reason"].removeprefix("forbidden ")) == expected
             for x in rejected["architecture"]),
-            f"expected the engine root to reject {expected} under {rule} before running tests")
+            f"expected the root to reject {expected} under {rule} before running tests")
+        require(scratch.read_bytes() == source, f"{rule} refusal changed the draft")
         return expected
     finally:
         scratch.unlink()
+
+
+def atlas_checks(work, tool, atlas, snapshot):
+    """Use Atlas's own checkout port, then challenge the root in a disposable copy."""
+    view = work / "atlas-view.json"
+    guide = json.loads(run(work, atlas, view, "--at", "scan.Inspect"))["guide"]
+    site, = guide["sites"]
+    require(site["slot"] == "scan" and site["declaredUsers"] == ["entry.Inspect"], "lost Atlas checkout wire")
+    project = work / "atlas-model"
+    project.mkdir()
+    be(tool, project, "open", snapshot)
+    before = be(tool, project, "status", "--files")
+    forced = be(tool, project, "test", "--force")
+    warm = be(tool, project, "test")
+    require(forced["root"] == warm["root"] == before["root"] == guide["root"], "Atlas selection changed")
+    for field in ("scope", "environment", "required"):
+        require(forced[field] == warm[field], f"Atlas verification changed {field}")
+    tests = set(forced["required"] or [])
+    module = "example.org/be-atlas"
+    internal = module + "/internal/"
+    local = {test for test in tests if test.startswith(internal + "analysis::")}
+    reused = set(warm["reused"] or [])
+    require(local and forced["scope"] == ["."] and not forced["reused"] and tests <= set(forced["passed"] or []),
+            "incomplete Atlas run")
+    require(local <= reused and not local.intersection(warm["ran"] or []),
+            "Atlas analysis tests must be reusable in a whole-project run")
+    require(tests <= reused | set(warm["passed"] or []), "incomplete warm Atlas run")
+
+    # Keep the expected boundaries independent of the rules in the snapshot.
+    isolated = {"os": "os", "exec": "os/exec", "paths": "path/filepath", "entry": module}
+    boundaries = {
+        "analysis": isolated | {"url": "net/url", "parser": "go/parser", "scan": internal + "scan",
+                                "quality": internal + "quality"},
+        "quality": isolated | {"scan": internal + "scan"},
+        "scan": {"entry": module, "parser": "go/parser", "quality": internal + "quality"},
+    }
+    refusals = []
+    for slot, paths in boundaries.items():
+        for name, path in paths.items():
+            rule = f"{slot}_no_{name}"
+            for mode in ("production", "test"):
+                refusals.append(forbidden_import(tool, project, rule, slot, path, mode))
+                require(be(tool, project, "status", "--files") == before, f"{rule} changed the checkout or selection")
+    return dict(root=before["root"], users=site["declaredUsers"], required=len(tests),
+                analysisTests=len(local), analysisReused=len(local & reused), refusals=refusals)
 
 
 def memory_checks(tool, project):
@@ -244,6 +291,8 @@ def checks(work, result, cycle):
 
     result["step"] = "engine handoff"
     result["handoff"] = engine_handoff(work, programs["atlas"])
+    result["step"] = "Atlas checkout wire and analysis boundaries"
+    result["atlas"] = atlas_checks(work, tool, programs["atlas"], snapshots["atlas"][0])
     result["step"] = "shipping"
     expected = template_files(ROOT / "engine")
     compare("samples/shipping", expected, inventory(ROOT / "samples/shipping"))

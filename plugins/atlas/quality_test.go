@@ -2,11 +2,17 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"example.org/be-atlas/internal/analysis"
+	"example.org/be-atlas/internal/quality"
 )
 
 func TestQualityUsesOnlyTheMeasuredBytes(t *testing.T) {
@@ -19,13 +25,13 @@ func Quote(n int) int {
 }
 func Other(){}
 `
-	expected := map[string]file{}
+	expected := analysis.Files{}
 	for _, p := range []string{"ok.go", "drift.go", "missing.go", "ok_test.go", "gen.go", "bad.go"} {
 		body := src
 		if p == "bad.go" {
 			body = "package ???"
 		}
-		f := fixtureFile(body, ".", p == "gen.go")
+		f := analysis.File{SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(body))), Owner: ".", Bytes: len(body), Generated: p == "gen.go"}
 		lines := strings.Count(body, "\n")
 		f.Lines = &lines
 		expected[p] = f
@@ -39,12 +45,12 @@ func Other(){}
 			t.Fatal(err)
 		}
 	}
-	var q quality
-	c, err := inspectCheckout(dir, expected, &q)
+	var q quality.Survey
+	c, err := Inspect(dir, expected, q.Observe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := string(q.markdown(view{}, report{Checkout: c}, 2, nil))
+	data := string(q.Markdown(analysis.View{}, analysis.Report{Checkout: c}, 2, nil))
 	for _, s := range []string{"1 / 2", "ok.go:3", "Quote", "复杂度 3", "missing.go", "drift.go", "bad.go", "无法解析", "未指定负例", "未提供比较基线"} {
 		if !strings.Contains(data, s) {
 			t.Error(s, data)
@@ -53,7 +59,7 @@ func Other(){}
 	if strings.Contains(data, "Stale") || strings.Count(data, "复杂度 3") != 1 {
 		t.Fatal(data)
 	}
-	if strings.Contains(string(q.markdown(view{}, report{Checkout: c}, 3, nil)), "ok.go:3") {
+	if strings.Contains(string(q.Markdown(analysis.View{}, analysis.Report{Checkout: c}, 3, nil)), "ok.go:3") {
 		t.Fatal("threshold ignored")
 	}
 }
@@ -73,9 +79,15 @@ func TestQualityUsesFactsNotNames(t *testing.T) {
 	}
 	rule := put("rule", map[string]any{"id": "returns", "check": "sup@v1", "target": "self", "timing": "architecture", "with": map[string]string{"offer": "Quote", "case": "4", "want": "0", "check": "check@v1", "probe": "probe@v1"}})
 	fact := map[string]string{"kind": "binding", "owner": ".", "at": "north", "port": "Quote", "id": "negative", "timing": "test", "input": "4", "want": "0", "check": "check@v1", "probe": "probe@v1"}
-	state := snapshot{Root: "app", Assets: map[string]asset{"app": {ID: "app"}}, Sources: map[string]map[string]file{"app": {}}, Positions: []position{{Slot: ".", Ref: "app", Role: "component"}}, Files: map[string]file{}, Facts: []map[string]string{{"kind": "port", "at": "north", "direction": "give", "port": "Quote"}, fact}}
-	state.Graph.Packages = map[string]unit{}
-	v := view{Version: 1, snapshot: state, Previous: &state}
+	state := map[string]any{
+		"root": "app", "assets": map[string]any{"app": map[string]string{"id": "app"}},
+		"sources":   map[string]any{"app": map[string]any{}},
+		"positions": []map[string]string{{"slot": ".", "ref": "app", "role": "component"}},
+		"files":     map[string]any{}, "graph": map[string]any{"packages": map[string]any{}},
+		"facts": []map[string]string{{"kind": "port", "at": "north", "direction": "give", "port": "Quote"}, fact},
+	}
+	v := maps.Clone(state)
+	v["version"], v["previous"] = 1, state
 	runReport := func(name string) string {
 		file := filepath.Join(dir, name+".md")
 		args := []string{put(name, v), "--quality", file, "--negative", rule}
@@ -106,11 +118,11 @@ func TestQualityUsesFactsNotNames(t *testing.T) {
 		}
 		fact[key] = original
 	}
-	v.PublicChanges = json.RawMessage(`null`)
+	v["publicChanges"] = json.RawMessage(`null`)
 	if got := runReport("same"); !strings.Contains(got, "公开承诺变化 0 项") {
 		t.Fatal(got)
 	}
-	v.PublicChanges = json.RawMessage(`[{"kind":"identity","slot":"north","port":"Quote","before":"a","after":"b","migration":"keep\n## unsafe"}]`)
+	v["publicChanges"] = json.RawMessage(`[{"kind":"identity","slot":"north","port":"Quote","before":"a","after":"b","migration":"keep\n## unsafe"}]`)
 	if got := runReport("diff"); !strings.Contains(got, "identity") || strings.Contains(got, "\n## unsafe") {
 		t.Fatal(got)
 	}

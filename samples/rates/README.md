@@ -34,3 +34,5 @@ Pop-Location
 许可来自 [carrier](carrier/rate.go) 的 [端口声明](market.json)。`busy` 对应 [domain](domain/) 的有类型错误常量，作者允许重复，最多三次。只有北区在失败时选择实际重试责任，`maxAttempts` 含首次。`cached` 只有在 `cache.Last` 报自己允许处理的 `expired` 时才尝试下一项。替换缓存无需修改报价调用方。`with.order` 只在同一持有者、端口和阶段内排序。多个规则要显式给出正整数且不重号。
 
 用 `be --human inspect north` 检查顺序与持有者。可在独立的练习目录给南区挂不同规则。若报价链上已有自动重试责任，再加一层重试时装配应拒绝。
+
+[只把南区计费换成 Python](../../examples/python_rates/README.md) 是独立实验。它从这份配方另建工程，逐入口核对 50,001 克的订单在计费前被拒绝，再用 Go 版回退。这里的原生示例仍只需 Go 和 BE。
