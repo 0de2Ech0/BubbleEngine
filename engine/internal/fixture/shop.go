@@ -22,7 +22,7 @@ func Shop() (model.Catalog, model.Bubble) {
 
 func NativeShop() (model.Catalog, string) {
 	db, shop := Shop()
-	shop.Files = map[string][]byte{"go.mod": []byte("module example.org/shipping\n\ngo 1.22.1\n")}
+	shop.Files = map[string][]byte{"go.mod": []byte("module example.org/shipping\n\ngo 1.27.5\n")}
 	fee := db[shop.Slots[0].Ref]
 	fee.Ports = append([]boundary.Port(nil), fee.Ports...)
 	fee.Ports[0].Impl = "quote"

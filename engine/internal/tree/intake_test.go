@@ -13,7 +13,7 @@ import (
 func TestGoIntakeKeepsBytesAndRequiresExplicitPlan(t *testing.T) {
 	dir := t.TempDir()
 	for name, data := range map[string]string{
-		"go.mod":    "module example.org/books\n\ngo 1.22.1\n",
+		"go.mod":    "module example.org/books\n\ngo 1.27.5\n",
 		"books.go":  "package books\r\nfunc Available(n int) bool {return n>0}\r\n",
 		"README.md": "图书", ".env": "private values", ".git/config": "personal",
 	} {
@@ -67,7 +67,7 @@ func TestGoIntakeRejectsUnsupportedInputs(t *testing.T) {
 		{"demo.go", "package books\n//go:linkname x y\nfunc x()\n", "linkname"},
 	} {
 		dir := t.TempDir()
-		editFile(t, dir, "go.mod", []byte("module example.org/books\n\ngo 1.22.1\n"))
+		editFile(t, dir, "go.mod", []byte("module example.org/books\n\ngo 1.27.5\n"))
 		editFile(t, dir, "books.go", []byte("package books\n"))
 		editFile(t, dir, tc.file, []byte(tc.data))
 		if _, err := PreviewGo(dir, "books", model.Catalog{}); err == nil || !strings.Contains(err.Error(), tc.part) {
@@ -79,7 +79,7 @@ func TestGoIntakeRejectsUnsupportedInputs(t *testing.T) {
 func TestStandalonePackageRetainsIdentityWhenNested(t *testing.T) {
 	db, root := fixture.NativeShop()
 	child := model.Bubble{ID: "calculator", Go: "calc", Files: map[string][]byte{
-		"go.mod":  []byte("module example.org/calc\n\ngo 1.22.1\n"),
+		"go.mod":  []byte("module example.org/calc\n\ngo 1.27.5\n"),
 		"calc.go": []byte("package calc\nfunc Double(n int)int{return n*2}\n"),
 	}}
 	pinned := db.Put(child)
@@ -114,7 +114,7 @@ func TestStandalonePackageRetainsIdentityWhenNested(t *testing.T) {
 func TestIntakeDoesNotPromisePortsOrTestsFromAnotherPlatform(t *testing.T) {
 	dir := t.TempDir()
 	for name, src := range map[string]string{
-		"go.mod":           "module example.org/books\n\ngo 1.22.1\n",
+		"go.mod":           "module example.org/books\n\ngo 1.27.5\n",
 		"books.go":         "package books\nfunc Price() int{return 4}\n",
 		"books_js.go":      "package books\nfunc WebPrice() int{return 7}\n",
 		"books_js_test.go": "package books\nimport \"testing\"\nfunc TestWeb(t *testing.T){t.Fatal()}\n",
@@ -138,7 +138,7 @@ func TestPreviewExcludesRenamedBuildProductsButKeepsBinaryResources(t *testing.T
 	copy(pe, "MZ")
 	pe[60] = 64
 	files := map[string][]byte{
-		"go.mod":           []byte("module example.org/books\n\ngo 1.22.1\n"),
+		"go.mod":           []byte("module example.org/books\n\ngo 1.27.5\n"),
 		"books.go":         []byte("package books\n"),
 		"client":           []byte("\x7fELF\x02\x01\x01\x00"),
 		"cli.amd64":        pe,

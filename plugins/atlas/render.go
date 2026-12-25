@@ -30,10 +30,15 @@ type report struct {
 	Changes  []fileChange `json:"files"`
 	Impact   []impact     `json:"impact"`
 	Actual   *receipt     `json:"actual,omitempty"`
+	Refused  bool         `json:"refused,omitempty"`
+	Guide    *guide       `json:"guide,omitempty"`
 }
 
 func analyze(v view, actual *receipt) report {
 	r := report{Version: 1, Root: v.Root, Size: measure(v.snapshot), Actual: actual}
+	if actual != nil && actual.refused {
+		r.Actual, r.Refused = nil, true
+	}
 	if v.Previous != nil {
 		size := measure(*v.Previous)
 		r.Before = &size
@@ -82,6 +87,8 @@ func save(file string, data []byte) error {
 }
 
 const help = `atlas VIEW [--html PAGE] [--receipt RESULT] [--json REPORT] [--pr NOTE.md] [--checkout DIR]
+atlas VIEW --at SLOT|SLOT.PORT|FILE [--guide NOTE.md] [--proposal FILE] [--receipt RESULT] [--checkout DIR]
+Use --at for a position-specific JSON guide. A file can have several candidate ports.
 atlas VIEW --quality NOTE.md [--checkout DIR] [--max-complexity N] [--negative BINDING]
 Optional Go hints (default 12). BINDING is a root coverage binding as used by be bind.
 Compare the files of a detached source tree with --checkout (read only).
@@ -102,6 +109,9 @@ func command(args []string, out io.Writer) error {
 	summary := f.String("json", "", "")
 	pr := f.String("pr", "", "")
 	src := f.String("checkout", "", "")
+	at := f.String("at", "", "")
+	guideFile := f.String("guide", "", "")
+	proposal := f.String("proposal", "", "")
 	qualityFile := f.String("quality", "", "")
 	negative := f.String("negative", "", "")
 	limit := f.Int("max-complexity", 12, "")
@@ -111,11 +121,14 @@ func command(args []string, out io.Writer) error {
 	if f.NArg() != 0 {
 		return fmt.Errorf("unexpected positional argument")
 	}
-	v, data, err := readView(args[0])
+	if *at == "" && (*guideFile != "" || *proposal != "") {
+		return fmt.Errorf("--guide and --proposal need --at")
+	}
+	v, data, err := readView(args[0], *html != "")
 	if err != nil {
 		return err
 	}
-	a, err := readReceipt(*actual, v.Root)
+	a, err := readResult(*actual, v.Root, *at != "")
 	if err != nil {
 		return err
 	}
@@ -149,6 +162,26 @@ func command(args []string, out io.Writer) error {
 			return err
 		}
 	}
+	if *at != "" {
+		paths := guidePaths{view: args[0], receipt: *actual, proposal: *proposal, checkout: *src, out: *guideFile}
+		if err = paths.checkOutputs(*summary, *html, *pr, *qualityFile); err != nil {
+			return err
+		}
+		r.Guide, err = locate(v, r, *at)
+		if err != nil {
+			return err
+		}
+		if *proposal != "" {
+			if err = r.Guide.checkProposal(*proposal, v, a); err != nil {
+				return err
+			}
+		}
+		if *guideFile != "" {
+			if err = save(*guideFile, r.Guide.markdown(paths)); err != nil {
+				return err
+			}
+		}
+	}
 	if q != nil {
 		if err := save(*qualityFile, q.markdown(v, r, *limit, wanted)); err != nil {
 			return err
@@ -178,7 +211,13 @@ func command(args []string, out io.Writer) error {
 		}
 	}
 	result := map[string]any{"version": 1, "root": v.Root, "html": *html, "report": *summary, "pr": *pr,
-		"positions": len(v.Positions), "assets": len(v.Assets), "hasForecast": v.Forecast != nil, "hasReceipt": a != nil}
+		"positions": len(v.Positions), "assets": len(v.Assets), "hasForecast": v.Forecast != nil, "hasReceipt": r.Actual != nil}
+	if r.Refused {
+		result["refused"] = true
+	}
+	if r.Guide != nil {
+		result["guide"] = r.Guide
+	}
 	if q != nil {
 		result["quality"] = *qualityFile
 	}

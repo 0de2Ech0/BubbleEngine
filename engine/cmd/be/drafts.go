@@ -36,7 +36,7 @@ func newDraft(r *store.Repo, v emit.View, at, dest string) (any, error) {
 	if p.Go == "" || strings.HasPrefix(p.Dir, "vendor/") {
 		return nil, fmt.Errorf("draft requires a native application package")
 	}
-	dest, err = store.Outside(r.Dir, dest)
+	dest, err = tree.Outside(r.Dir, dest)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func workspaceFor(r *store.Repo, id string) (workspace, error) {
 
 func (w workspace) read(r *store.Repo) (model.Bubble, error) {
 	out := r.DB[w.Ref]
-	dest, err := store.Outside(r.Dir, w.Directory)
+	dest, err := tree.Outside(r.Dir, w.Directory)
 	if err != nil || dest != w.Directory {
 		return out, fmt.Errorf("draft directory changed")
 	}

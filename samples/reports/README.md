@@ -11,6 +11,7 @@ be graph
 be export ../statement-go
 Pop-Location
 Push-Location statement-go
+go test -count=1 ./...
 $dir = (New-Item -ItemType Directory '结算单').FullName
 go run ./cmd/settle $dir 北区-12.txt
 Get-Content (Join-Path $dir 北区-12.txt)

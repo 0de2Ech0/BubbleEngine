@@ -19,6 +19,9 @@ func enter(r *store.Repo, cmd string, rest []string) error {
 		return err
 	}
 	switch cmd {
+	case "backup", "baseline", "bundle", "receive", "deliveries":
+		// The store checks the current owner inside the writer lock.
+		return nil
 	case "team", "draft", "stage", "proposal", "review", "apply", "status", "inspect", "where", "releases", "history", "graph", "view", "plan", "change", "snapshot", "export", "read":
 		return nil
 	case "test":

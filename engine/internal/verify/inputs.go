@@ -40,14 +40,20 @@ func packageRunner(fn *ast.FuncDecl) bool {
 	return false
 }
 
+func inMode(name, mode string) bool {
+	if mode == "all" || strings.HasPrefix(name, "TestBEShared_") {
+		return true
+	}
+	external := strings.HasPrefix(name, "TestBEExternal_")
+	return mode == "external" && external || mode == "internal" && !external
+}
+
 // Enumerating declarations catches a successful TestMain that silently
 // bypassed the runner. Native helper functions and benchmarks are not tests.
 func requirements(v emit.View, idx Index, id, mode string) ([]string, error) {
 	var ids []string
 	add := func(name string) {
-		external := strings.HasPrefix(name, "TestBEExternal_")
-		shared := strings.HasPrefix(name, "TestBEShared_")
-		if mode == "all" || shared || mode == "external" && external || mode == "internal" && !external {
+		if inMode(name, mode) {
 			ids = append(ids, id+"::"+name)
 		}
 	}

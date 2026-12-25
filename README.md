@@ -40,6 +40,7 @@ The script builds the tools locally and walks through one rejected change and on
 | File | What to look for |
 | --- | --- |
 | `gap.html` | In Atlas, trace `west.Quote` to the shop’s [refund requirement](examples/refunds.json). |
+| `gap.guide.md`, `after.guide.md` | Follow the [position guide](docs/工具协议.md#按位置交接) from the missing test to the owner, proposal, verification receipt and exported test. |
 | `denied.json` | BE rejects the proposal to add West alone. The script checks that no West directory appeared and the history stayed unchanged. |
 | `joint.json` | Guard drafts a second proposal using the North case. Compare the two edits and find the owner of the new test. |
 | `after.html` | Inspect the accepted change. Atlas displays the result and Guard drafts edits. Neither tool can approve a change. |
@@ -54,7 +55,7 @@ The new refund test calls West. The [step-by-step demo](docs/演示.md) shows ho
 
 ## Try it with Go alone
 
-To try version selection and rollback yourself, start with the two-region shipping exercise. Once you have the source and a full Go SDK, you can work offline without an account, Python or plugins. We tested the example with Go 1.27.5 on Windows and Linux (amd64). Only build and run code you trust.
+Start with the two-region shipping exercise to try version selection and rollback. You need the source and a full Go SDK, version 1.27.5 or later. The Windows and Linux (amd64) checks use the minimum version declared in [engine/go.mod](engine/go.mod). You can work offline without an account, Python or plugins. Only build and run code you trust.
 
 Create an empty directory named `be-try` beside the source directory. If it already exists, choose a fresh name and adjust the paths below. Run these commands from the source root.
 
@@ -92,17 +93,21 @@ go run ./cmd/shop 2700
 
 Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone. Can you keep South’s shipping charge at 900 cents on a 2700-cent order? Then add a shop requirement that orders of that size ship free in North. What happens when you try to roll North back? Use `../be help` to explore the commands.
 
+The [shipping template](engine/internal/shiptemplate/README.md) is a separately pinned Bubble. Go embeds the selected inputs during the build. The [browsable copy](samples/shipping/) comes from `be example`. After your first attempt, you can [replay the checks](docs/验证.md) from the source root.
+
 ## Explore further
 
-Return to the source root. Both demos below require Python 3.10+ and a full Go SDK. Give each a new output path.
+Return to the source root. The demos below require Python 3.10+ and a full Go SDK. Give each a new output path.
 
 ```sh
 python examples/demo.py rates ../be-rates
 python examples/demo.py engine ../be-engine
+python -B -X utf8 examples/exchange.py ../be-transfer
 ```
 
 - **Same version, different policies.** In the [rates example](samples/rates/README.md), two sites share one implementation. When the service is busy, look for the site that retries and the one that returns a partial result immediately.
 - **BE changes itself.** Compare the predicted impact in `../be-engine/impact.html` with the results in `verified.html`. The script replaces the engine’s evidence retention policy, then uses the new engine to roll back. Expect several full builds.
+- **Transfer work offline.** The [0.7 development exercise](docs/离线交换.md) compares a full private restore against three deliveries. Follow an unused release, a rollback with zero new objects, a fork and a return trip. The receiver makes its own adoption decision. Run this exercise only with synthetic data.
 
 This Atlas view from an earlier run shows which packages a change affects and how they depend on one another. The short references are illustrative.
 
@@ -127,11 +132,11 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## Roadmap
 
-**Easier handoffs come first.** Imagine taking over `west.Quote`. Who relies on it? Who owns the refund test? When do you need to read the shop’s rules? We want Atlas to export a short Markdown guide for each use site, with links to consumers, requirements and verification results. It should flag missing or outdated evidence and point you to the next file to read.
+**Easier handoffs come first.** In the 0.7 development version, [Atlas can prepare an optional guide](docs/工具协议.md#按位置交接) for `west.Quote`. Compare `gap.guide.md` and `after.guide.md` from the refund demo. Who owns the rule? What did the adoption receipt actually verify? We're testing when the guide helps readers find the answer.
 
 We’re also exploring these questions. There’s no release schedule yet.
 
-- **More languages.** BE 0.6 supports Go components. We plan to try a Python adapter for one port, `south.Rate`. Can it verify that every entry point rejects parcels [over 50 kg](samples/rates/watch/events.go) before the pricing function runs?
+- **More languages.** BE supports Go components. We plan to try a Python adapter for one port, `south.Rate`. Can it verify that every entry point rejects parcels [over 50 kg](samples/rates/watch/events.go) before the pricing function runs?
 - **Compatibility.** Which versions meet each consumer’s requirements? Compare them by use site, explain failures and distinguish a failed check from a blocked check or missing evidence.
 - **Contract guarantees.** Can consumers specify when they need tests, static analysis, checks on every call or enforcement by the execution environment? Trace which restrictions nested components inherit and which operations a caller may delegate.
 - **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
@@ -147,8 +152,8 @@ For a separately attached source ZIP, compare its SHA-256 with the digest next t
 
 ## Author, feedback and license
 
-Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) initiated BubbleEngine and designed its original architecture. See the [project history](HISTORY.md) and [contributor credits](AUTHORS.md).
+By [Tiange Xia](https://github.com/0de2Ech0) · [Project history, credits and naming](docs/PROJECT.md#english)
 
 If you get stuck, tell us where you first had trouble through [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues), the [feedback guide](docs/反馈.md) or [xyatyan@gmail.com](mailto:xyatyan@gmail.com). Feedback is voluntary. Please omit private code, personal information and full logs.
 
-The project’s own software is available under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md), [project name](TRADEMARK.md) and [contributing](CONTRIBUTING.md).
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md)

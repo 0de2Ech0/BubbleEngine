@@ -154,13 +154,35 @@ func note(v view, r report) []byte {
 	} else {
 		line("- 重验成本未知，快照没有本地证据。")
 	}
-	if a := r.Actual; a != nil {
+	if a := r.Actual; r.Refused {
+		line("- 采用已被拒绝，未附验证结果。")
+	} else if a != nil {
 		ok := "操作失败"
 		if a.Success {
 			ok = "操作成功"
 		}
 		line("- 所附回执显示%s，范围 %s，模式 %s。顶层必验 %d 项，实跑 %d 项，复用 %d 项。", ok, inline(strings.Join(a.Scope, ",")), inline(a.Mode), len(a.Required), declarations(a.Required, a.Ran), declarations(a.Required, a.Reused))
 		line("- 含子测试的事件数为实跑 %d，复用 %d，失败 %d，跳过 %d。另有 %d 项受阻。", len(a.Ran), len(a.Reused), len(a.Failed), len(a.Skipped), len(a.Blocked))
+		e := assess(v, r)
+		line("- %s。未运行 %d 项。", outcome[e.Status], len(a.NotRun))
+		if e.Status != "environment-unknown" && (e.ViewEnvironment == "" || a.Environment == "") {
+			line("- 缺少可比环境。")
+		} else if a.Environment != "" && e.ViewEnvironment != "" && a.Environment != e.ViewEnvironment {
+			prefix := ""
+			if e.Status != "environment-mismatch" {
+				prefix = "环境不匹配。"
+			}
+			line("- %s回执环境 %s，视图环境 %s。", prefix, guideCode(a.Environment), guideCode(e.ViewEnvironment))
+		}
+		if a.operation != "" && v.head != "" && v.head != a.operation && e.Status != "superseded" {
+			line("- 操作已过期。")
+		}
+		for _, process := range a.Processes {
+			if process.Exit != 0 {
+				line("- 进程退出码 %d。", process.Exit)
+				break
+			}
+		}
 	} else {
 		line("- 未附实跑回执，结果未知。")
 	}

@@ -1,0 +1,26 @@
+# Local BE workspaces. Keep snapshot files such as roots/guard.bubble in Git.
+.bubble/
+.be/
+
+# Local builds of the CLI and plugins
+/bin/
+/dist/
+/be
+/engine/be
+/engine/cmd/be/be
+/plugins/atlas/be-atlas
+/plugins/atlas/atlas
+/plugins/guard/be-guard
+/plugins/guard/guard
+*.exe
+
+# Go test binaries and coverage reports
+*.test
+coverage.out
+*.coverprofile
+
+# Local Python environments and bytecode
+.venv/
+__pycache__/
+*.pyc
+*.pyo

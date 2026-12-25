@@ -91,7 +91,7 @@ func (v *Plan) checker(db model.Catalog, ref string) (*graph.Position, error) {
 func Examples(db model.Catalog, ref string) (Plan, error) {
 	local := model.Catalog{}
 	trial := local.Put(model.Bubble{ID: "examples", Files: map[string][]byte{
-		"go.mod": []byte("module example.org/checks\n\ngo 1.22.1\n"),
+		"go.mod": []byte("module example.org/checks\n\ngo 1.27.5\n"),
 	}})
 	root, err := graph.Expand(local, trial)
 	if err != nil {

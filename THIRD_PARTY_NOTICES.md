@@ -5,7 +5,7 @@
 ## 源码中可以找到什么
 
 - [引擎](engine/)、[Atlas](plugins/atlas/) 和 [Guard](plugins/guard/) 各有对应的[源码快照](roots/)。快照中也有可恢复的源码、文档、测试及资源。重新导出时请同时核对这些材料的原始声明。
-- [商店示例](samples/shipping/)与[命令内置副本](engine/cmd/be/demo/)对应。`be example` 写出的文件沿用输入材料的来源。[其他示例](samples/)与[演示文件](examples/)另含规则、测试和输入数据。
+- [双区模板](engine/internal/shiptemplate/README.md)持有可编辑的配方、源码和测试。构建时嵌入所选版本。供阅读的[商店目录](samples/shipping/)由 `be example` 展开，沿用模板材料的来源。[其他示例](samples/)与[演示文件](examples/)另含规则、测试和输入数据。
 - Atlas 将[网页模板](plugins/atlas/index.html)、[样式](plugins/atlas/style.css)和[脚本](plugins/atlas/app.js)嵌入工具，生成的页面还包含使用者所选的视图内容。样式引用本机字体。分享页面前，请核对展示内容与可公开范围。
 
 ## 导出自己的工程

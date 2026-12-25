@@ -251,7 +251,9 @@ function proof(){
  else out+=muted('预计重验未知。固定快照不携带历史证据。');
  if(issues.length)out+=card(title('架构测试',tag(issues.length)),table(['要求','持有者','目标','结果'],issues.map(x=>[code(x.rule)+' '+pin(x.version),link(x.owner),link(x.at,pathName(x.at)+(x.port?'.'+x.port:''),x.port),
    tag(x.status,x.status==='pass'?'green':'red')+(x.reason?details('依据',code(x.reason)):'')])));
- if(a){
+ if(r.refused){
+  out+=card(title('采用被拒',tag('无实跑回执','red')),muted('没有取得验证结果。下次预测不能证明本次已执行。'));
+ }else if(a){
   const n=k=>list(a[k]).length;
   const same=f?.environment===a.environment;
   out+=card(title('所附回执',tag(a.success?'操作成功':'操作失败',a.success?'green':'red')),
@@ -337,5 +339,5 @@ document.addEventListener('click',async e=>{
  }
 });
 document.title=root+' · Atlas';
-$('source').innerHTML=`<i class="dot"></i>${v.proposalSHA256?(r.actual?'提案 · 附回执':'提案预览'):v.forecast?'工作库视图':'固定快照'} ${pin(v.root)}`;
+$('source').innerHTML=`<i class="dot"></i>${r.refused?'采用被拒':v.proposalSHA256?(r.actual?'提案 · 附回执':'提案预览'):v.forecast?'工作库视图':'固定快照'} ${pin(v.root)}`;
 draw();

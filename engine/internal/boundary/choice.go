@@ -41,11 +41,18 @@ var qualifier = regexp.MustCompile(`[\pL_][\pL\p{Nd}_]*\.`)
 // TypeID qualifies symbolic names in a supplied key. It neither parses
 // function declarations nor decides language-level type equivalence.
 func (p Port) TypeID() string {
-	if len(p.Imports) == 0 {
+	if len(p.Imports) == 0 || !strings.Contains(p.Sig, ".") {
 		return p.Sig
 	}
+	// Adjacent qualified types often name the same package. Keep the
+	// quoted name local to this signature and its import map.
+	var last, quoted string
 	return qualifier.ReplaceAllStringFunc(p.Sig, func(prefix string) string {
-		return strconv.Quote(p.Imports[strings.TrimSuffix(prefix, ".")]) + "."
+		if prefix != last {
+			last = prefix
+			quoted = strconv.Quote(p.Imports[strings.TrimSuffix(prefix, ".")]) + "."
+		}
+		return quoted
 	})
 }
 

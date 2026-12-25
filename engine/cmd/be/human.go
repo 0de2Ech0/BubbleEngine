@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"example.org/bubbleengine/internal/provenance"
 	"fmt"
 	"strings"
 
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
+	"example.org/bubbleengine/internal/transfer"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
@@ -29,12 +31,62 @@ func human(cmd string, r reply) string {
 	if root != "" {
 		line("根  %s", pin(root))
 	}
-	test, ran := r.Data.(verify.Verification)
-	if !ran {
-		test, ran = d["verification"].(verify.Verification)
-	}
+	test, ran := r.verification()
 	findings, _ := d["architecture"].([]policy.Finding)
+	a, archiveResult := r.Data.(transfer.ArchiveReport)
+	base, baselineResult := r.Data.(transfer.BaselineReport)
+	tr, transferResult := r.Data.(transfer.TransferReport)
+	receipts, ledger := r.Data.([]provenance.Delivery)
 	switch {
+	case r.OK && baselineResult:
+		line("接收库 %s · 历史位置 %d · %d 个已核对引用", base.Source, base.Position, len(base.Known))
+		line("基线 SHA-256  %s", base.SHA256)
+	case r.OK && ledger:
+		line("外来交付回执 %d 条。采用历史另见 be history。", len(receipts))
+		for _, d := range receipts {
+			line("  %s · 来源 %s · 目标 %s · 新对象 %d · 来源操作 %d · 分叉 %d", d.ID, d.Source, d.Target, len(d.Added), len(d.History), len(d.Forks))
+		}
+	case transferResult:
+		line("来源 %s → 接收库 %s · 来源核对 %s · 内容一致 %t", tr.Manifest.Source, tr.Manifest.Receiver, tr.Trust, tr.Consistent)
+		line("目标 %s · 新增 %d · 复用 %d · 文件 %d · 包 %d 字节", tr.Manifest.Target, len(tr.New), len(tr.Reused), tr.Files, tr.Bytes)
+		line("SHA-256  %s", tr.SHA256)
+		show("授权缺口", tr.Unauthorized)
+		show("缺失对象", tr.Missing)
+		show("缺失操作", tr.MissingOperations)
+		show("额外对象", tr.Extra)
+		show("冲突操作", tr.Conflicts)
+		for _, fork := range tr.Forks {
+			line("分叉 %s → %s 与 %s", fork.Parent, fork.Existing, fork.Incoming)
+		}
+		switch {
+		case tr.Duplicate:
+			line("已持有，无新增。回执 %s", tr.Receipt)
+		case tr.Committed:
+			line("已入库，选择未改变。回执 %s", tr.Receipt)
+		case r.OK && tr.Preview:
+			line("预览，未生效。来源操作 %d 条。用 JSON 核对逐项清单。", len(tr.Manifest.History))
+			if tr.Confirm != "" {
+				line("确认摘要  %s", tr.Confirm)
+			} else {
+				line("须另行核对来源库和包摘要。")
+			}
+		case r.OK:
+			line("已写出增量包。")
+		}
+	case r.OK && archiveResult:
+		line("私有归档  %s  ·  %d 字节  ·  %s", a.Root, a.Bytes, a.Trust)
+		line("来源 %s  ·  %d 个对象  ·  %d 条操作  ·  %d 条文件记录", a.Manifest.Source, len(a.Manifest.Objects), len(a.Manifest.History), len(a.Manifest.Files))
+		line("SHA-256  %s", a.SHA256)
+		show("未完成的工作", a.Manifest.Unfinished)
+		show("目标平台导出差异", a.HostDifferences)
+		switch {
+		case a.Restored:
+			line("已恢复。旧授权与验证缓存未启用。核对源码后运行 be test --force。")
+		case a.Preview:
+			line("只读盘点。未恢复，未执行项目代码。")
+		default:
+			line("已写入。包含私有内容，请单独保管并另行传递摘要。")
+		}
 	case !r.OK && d["committed"] == true:
 		line("已提交，工作目录待恢复  %v  ·  be recover", d["pending"])
 	case cmd == "change" && r.OK && d["stage"] != nil:
@@ -147,6 +199,9 @@ func human(cmd string, r reply) string {
 		rows, _ := d["versions"].([]result)
 		for _, v := range rows {
 			line("%s  %v", v["ref"], v["slots"])
+			if receipt, ok := v["receipt"].(string); ok {
+				line("  来源回执 %s", receipt)
+			}
 		}
 	case cmd == "where":
 		line("%v  →  %v  ·  %v  ·  生成 %v", d["path"], d["slot"], d["ref"], d["generated"])
@@ -281,10 +336,25 @@ func human(cmd string, r reply) string {
 			findings = test.Architecture
 		}
 		show("范围", test.Scope)
+		if test.Quick {
+			line("局部快筛  ·  仅选关联的观察器和验证器  ·  保留整项目构建要求")
+		}
 		show("影响", test.Affected)
 		explainChoices(line, test.Units)
 		line("顶层必验 %d  ·  实跑 %d  ·  复用 %d  ·  进程 %d  ·  构建 %s", len(test.Required), declarations(test.Required, test.Ran), declarations(test.Required, test.Reused), len(test.Processes), test.Build)
 		line("含子测试的事件  ·  实跑 %d  ·  复用 %d", len(test.Ran), len(test.Reused))
+		if o := r.Observations; o != nil {
+			line("本次命令 %d ms  ·  验证执行 %d ms", o.CommandMS, o.ExecuteMS)
+			var slowest string
+			for _, pkg := range model.Keys(o.PackagesMS) {
+				if slowest == "" || o.PackagesMS[pkg] > o.PackagesMS[slowest] {
+					slowest = pkg
+				}
+			}
+			if slowest != "" {
+				line("实测最慢包 %s  ·  %.3f ms", slowest, o.PackagesMS[slowest])
+			}
+		}
 		if len(test.NotRun) > 0 {
 			line("范围外未跑 %d", len(test.NotRun))
 		}

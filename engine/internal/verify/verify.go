@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"example.org/bubbleengine/internal/model"
@@ -14,6 +16,7 @@ import (
 type Verification struct {
 	Root          string              `json:"root,omitempty"`
 	Scope         []string            `json:"scope,omitempty"`
+	Quick         bool                `json:"quick,omitempty"`
 	Architecture  []policy.Finding    `json:"architecture,omitempty"`
 	Claims        []Outcome           `json:"claims"`
 	Mode          string              `json:"mode"`
@@ -32,6 +35,7 @@ type Verification struct {
 	Skipped       []string            `json:"skipped"`
 	Failed        []string            `json:"failed"`
 	Blocked       []string            `json:"blocked"`
+	Observations  *Observations       `json:"-"` // Presented separately, never serialized into review notes.
 	finished      map[string]bool
 	streams       map[string][]byte
 }
@@ -50,17 +54,68 @@ type Decision struct {
 	Evidence string `json:"evidence,omitempty"`
 }
 
-type event struct{ Package, Test, Action, Output string }
+// Observations describe only this execution. The same test may satisfy
+// several claims, so timings use package and test IDs, never claim IDs.
+type Observations struct {
+	ExecuteMS  int64              `json:"executeMs"`
+	ProcessCPU []*CPUTime         `json:"processCpu,omitempty"`
+	PackagesMS map[string]float64 `json:"packagesMs,omitempty"`
+	TestsMS    map[string]float64 `json:"testsMs,omitempty"`
+}
+
+type CPUTime struct {
+	UserUS   int64 `json:"userUs"`
+	SystemUS int64 `json:"systemUs"`
+}
+
+type event struct {
+	Package, Test, Action, Output string
+	Elapsed                       json.RawMessage
+}
+
+// An unknown or malformed optional field must not invalidate an event or
+// make the CLI's JSON unencodable. Keep a measured zero distinct from absence.
+func (o *Observations) observe(e event) {
+	if o == nil || len(e.Elapsed) == 0 || (e.Action != "pass" && e.Action != "fail") {
+		return
+	}
+	seconds, err := strconv.ParseFloat(string(e.Elapsed), 64)
+	ms := seconds * 1000
+	if err != nil || ms < 0 || math.IsInf(ms, 0) || math.IsNaN(ms) {
+		return
+	}
+	// Go may round a package duration to milliseconds before encoding
+	// seconds. Correct a single floating-point step, keeping finer timings.
+	if whole := math.Round(ms); math.Nextafter(ms, whole) == whole {
+		ms = math.Abs(whole) // also normalize negative zero
+	}
+	if e.Test == "" {
+		if o.PackagesMS == nil {
+			o.PackagesMS = make(map[string]float64)
+		}
+		o.PackagesMS[e.Package] = ms
+	} else {
+		if o.TestsMS == nil {
+			o.TestsMS = make(map[string]float64)
+		}
+		o.TestsMS[e.Package+"::"+e.Test] = ms
+	}
+}
 
 // TestResults checks the actual sequence, not just the go process status.
 // A package with no cases may be built, but provides no passing test.
 func TestResults(data []byte, ok bool) (Verification, error) {
+	return testResults(data, ok, nil)
+}
+
+func testResults(data []byte, ok bool, observations *Observations) (Verification, error) {
 	v := Verification{finished: map[string]bool{}, streams: map[string][]byte{}}
 	active := map[string]bool{}
 	count := map[string]int{}
 	seen := map[string]bool{}
 	problems := map[string]bool{}
 	var failures []string
+	var compiler strings.Builder
 	record := func(pkg, id, action string) {
 		if action == "fail" {
 			v.Failed = append(v.Failed, id)
@@ -75,7 +130,19 @@ func TestResults(data []byte, ok bool) (Verification, error) {
 			continue
 		}
 		var e event
-		if err := json.Unmarshal(line, &e); err != nil || e.Package == "" {
+		if err := json.Unmarshal(line, &e); err != nil {
+			return v, fmt.Errorf("invalid test output: %s", line)
+		}
+		if e.Package == "" {
+			// Newer drivers emit separate build events before the package
+			// failure. Keep the diagnostic, never replay it as a test.
+			if !ok && e.Test == "" && (e.Action == "build-output" || e.Action == "build-fail") {
+				var build struct{ ImportPath string }
+				if json.Unmarshal(line, &build) == nil && build.ImportPath != "" {
+					compiler.WriteString(e.Output)
+					continue
+				}
+			}
 			return v, fmt.Errorf("invalid test output: %s", line)
 		}
 		if v.finished[e.Package] {
@@ -85,6 +152,7 @@ func TestResults(data []byte, ok bool) (Verification, error) {
 		if e.Test == "" {
 			if e.Action == "pass" || e.Action == "skip" || e.Action == "fail" {
 				v.finished[e.Package] = true
+				observations.observe(e)
 				if count[e.Package] == 0 && e.Action != "fail" {
 					v.Unconfigured = append(v.Unconfigured, e.Package)
 				}
@@ -109,6 +177,7 @@ func TestResults(data []byte, ok bool) (Verification, error) {
 				return v, fmt.Errorf("%s: missing test start", id)
 			}
 			delete(active, id)
+			observations.observe(e)
 			if e.Action == "pass" {
 				v.Passed = append(v.Passed, id)
 			} else {
@@ -118,6 +187,7 @@ func TestResults(data []byte, ok bool) (Verification, error) {
 	}
 	if len(failures) > 0 || !ok {
 		var details strings.Builder
+		details.WriteString(compiler.String())
 		for _, pkg := range model.Keys(v.streams) {
 			if len(problems) > 0 && !problems[pkg] {
 				continue

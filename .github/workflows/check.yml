@@ -1,0 +1,48 @@
+name: Public source checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            options: '--template-cycle'
+          - os: windows-latest
+            options: ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: engine/go.mod
+          go-version-file-latest-patch: false
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check native code, snapshots and user workflows
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOWORK: 'off'
+          GOENV: 'off'
+          GOTOOLCHAIN: local
+          CGO_ENABLED: '0'
+          GOTELEMETRY: 'off'
+        run: python -B -X utf8 examples/check.py ../be-check ${{ matrix.options }}
+      - name: Check for unexpected edits
+        shell: bash
+        run: |
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all)"

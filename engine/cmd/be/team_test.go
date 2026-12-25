@@ -1,9 +1,7 @@
 package main
 
 import (
-	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,17 +10,9 @@ import (
 
 func managedProject(t *testing.T) (string, string, string) {
 	t.Helper()
-	dir := t.TempDir()
-	r := store.NewRepo(dir)
 	db, root := fixture.NativeShop()
-	r.DB = db
-	v, err := emit.Render(db, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Commit("init", root, root, emit.View{}, v); err != nil {
-		t.Fatal(err)
-	}
+	r, _ := initShop(t, db, root)
+	dir := r.Dir
 	keys := t.TempDir()
 	owner, writer := filepath.Join(keys, "admin"), filepath.Join(keys, "alice")
 	if _, err := Run(dir, []string{"team", "init", "carol", owner}); err != nil {

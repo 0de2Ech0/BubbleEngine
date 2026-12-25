@@ -39,8 +39,14 @@ func TestReplacementPreservesEveryPort(t *testing.T) {
 // explain a batch of missing offers without another publish attempt.
 func TestAllMissingPorts(t *testing.T) {
 	before := []boundary.Port{{ID: "Price", Dir: "give", Sig: "func() int"}, {ID: "Ready", Dir: "give", Sig: "func() bool"}}
+	const missing = "orders.Price: missing port\norders.Ready: missing port"
 	err := Compatible("orders", before, nil)
-	if err == nil || !strings.Contains(err.Error(), "orders.Price: missing port\norders.Ready: missing port") {
+	if err == nil || err.Error() != missing {
 		t.Fatalf("need both diagnostics, got %v", err)
+	}
+	tax := boundary.Port{ID: "Tax", Dir: "need", Sig: "func() int"}
+	err = Compatible("orders", before, []boundary.Port{tax})
+	if err == nil || err.Error() != missing+"\norders.Tax: new dependency needs a provider" {
+		t.Fatalf("need both missing offers and the new dependency, got %v", err)
 	}
 }

@@ -38,7 +38,9 @@
 | 应该生成哪些调用 | `emit.Render` | [文件与调用](../internal/emit/emit.go)、[原生包装](../internal/emit/wrappers.go)、[观察归属](../internal/emit/groups.go) |
 | 哪些字节可以读写 | `tree.ReadDraft`、`PlanFiles` | [特定位置读回与三值比较](../internal/tree/worktree.go)、[接入](../internal/tree/intake.go) |
 | 什么必须重跑 | `verify.Targets`、`TestResults` | [依赖输入](../internal/verify/index.go)、[判定](../internal/verify/plan.go)、[执行](../internal/verify/run.go) |
-| 生效和中断后怎么办 | `store.OpenRepo`、`Recover` | [唯一写入点](../internal/store/repo.go)、[证据](../internal/store/evidence.go)、[恢复](../internal/store/recovery.go) |
+| 生效和中断后怎么办 | `store.OpenRepo`、`Recover` | [选版提交](../internal/store/repo.go)、[证据](../internal/store/evidence.go)、[恢复](../internal/store/recovery.go) |
+| 来源操作与闭包是否一致 | `provenance.Ledger`、`Selection` | [来源投影与分叉](../internal/provenance/history.go)、[差集与清单](../internal/provenance/difference.go) |
+| 归档和交换怎样落地 | `transfer.Backup`、`Receive` | [恢复](../internal/transfer/restore.go)、[交付编排](../internal/transfer/receive.go)、[锁内入库](../internal/store/delivery.go) |
 | 命令怎样串起一次提案 | `entry.Run` | [命令入口](../cmd/be/main.go)、[构造、验证与生效](../cmd/be/change.go) |
 | 最小用例 | `fixture.NativeShop` | [内存商店](../internal/fixture/shop.go)，测试可直接换一个组件 |
 
@@ -63,3 +65,13 @@
 编辑手写文件后，`be read 位置` 给出草稿摘要。`publish` 只验证和发布指定单元，工作树草稿仍可能与当前选中版本不同。`adopt` 构造完整候选后验证消费方。声明中的提供端口变成需求端口、签名变化或新增未接需求都会阻止直接替换。要改变接口，应连同父级接线一起编辑为完整的新架构。
 
 选择需要保留的固定版本时使用 `snapshot`。若需要连同未选中的版本、草稿与复核记录一起备份，见[恢复说明](rebuild.md)。
+
+## 离线交付的三个边界
+
+另一已有库可以用[离线增量](rebuild.md#向另一已有库交付)接收指定范围的发布对象与来源操作。
+
+1. `provenance` 用内存中的目录和账本判定清单、闭包差集与前驱。来源操作和本地选版各自保留历史。同包交付的两个版本可能发布于不同时间，不能据此满足联合发布要求。
+2. `transfer` 读取容器、核对授权范围与确认摘要，编排归档、恢复和收发。变更封包格式或大小限制时，从这一层的读写和清单预算入手。
+3. `Repo.ReadConsistent` 在写锁内提供已提交状态的独立副本。`Repo.CommitDelivery` 只暂存不可变对象，复查可变输入，再一次性登记新增引用的首次引入与独立回执。旧发布索引、当前根、工作文件和权限保持原样。采用时仍由 `Repo.Apply` 核对本地整份候选。
+
+引擎根持有依赖禁令。生产路径从 `provenance` 经项目内其他包也不能到达 `os`、`store` 或 `transfer`。测试输入同样要避开这些依赖。`store` 不得反向依赖 `transfer`。定位违规时查看 `be inspect .` 中的绑定和 `be graph` 的导入路径。纯包的验证复用仍由实际输入、执行环境和已有证据决定。

@@ -1,14 +1,49 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
+
+func TestObservationsStayOutsideVerification(t *testing.T) {
+	v := verify.Verification{Observations: &verify.Observations{ExecuteMS: 20, PackagesMS: map[string]float64{"slow": 4, "fast": 2}}}
+	changed := errors.New("source changed during verification")
+	data, err := result{"root": "selected", "ref": "published"}.afterCommit(v, changed)
+	report, ok := data.(verify.Verification)
+	if !errors.Is(err, changed) || !ok || report.Observations != v.Observations {
+		t.Fatalf("commit refusal should return only the completed verification: %T, %v", data, err)
+	}
+	for _, data := range []any{v, result{"verification": v}} {
+		out := response(data, errors.New("failed test"), 37*time.Millisecond)
+		if out.OK || out.Observations == nil || out.Observations.CommandMS != 37 {
+			t.Fatalf("lost failure measurements: %+v", out)
+		}
+		text := human("test", out)
+		if !strings.Contains(text, "实测最慢包 slow") || !strings.Contains(text, "failed test") {
+			t.Fatal(text)
+		}
+		encoded, err := json.Marshal(out)
+		var doc struct {
+			Schema       int
+			Observations *measurements
+			Data         json.RawMessage
+		}
+		if err != nil || json.Unmarshal(encoded, &doc) != nil || doc.Schema != 1 || doc.Observations == nil || doc.Observations.ExecuteMS != 20 || strings.Contains(string(doc.Data), "packagesMs") {
+			t.Fatalf("unexpected wire format: %s %v", encoded, err)
+		}
+	}
+	if response(result{"forecast": verify.Forecast{}}, nil, time.Second).Observations != nil {
+		t.Fatal("forecast reported measurements")
+	}
+}
 
 func TestHumanPresentationPreservesReviewBoundaries(t *testing.T) {
 	ref := "shop@" + strings.Repeat("a", 64)

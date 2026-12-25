@@ -17,3 +17,16 @@ func LockWriter(name string) (func(), error) {
 	}
 	return func() { f.Close() }, nil
 }
+
+func replaceMetadata(tmp, file string) error { return os.Rename(tmp, file) }
+
+// Persist newly published directory entries before making their index
+// durable. A state file by itself must never point to missing objects.
+func syncDirectory(dir string) error {
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return f.Sync()
+}

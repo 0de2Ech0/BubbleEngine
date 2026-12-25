@@ -17,7 +17,7 @@ func SafeName(name string) bool {
 			return false
 		}
 	}
-	for _, part := range strings.Split(name, "/") {
+	for part := range strings.SplitSeq(name, "/") {
 		lower := strings.ToLower(part)
 		if strings.HasSuffix(lower, ".") || strings.HasSuffix(lower, " ") {
 			return false

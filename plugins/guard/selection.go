@@ -111,7 +111,7 @@ func compare(o options, all []binding, desired, expected binding) item {
 				return i
 			}
 			own = h
-		} else if sameTest(*h, desired) {
+		} else if h.Target == desired.Target && sameTest(*h, desired) {
 			equal = h
 		}
 	}

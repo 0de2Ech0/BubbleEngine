@@ -3,9 +3,9 @@ package store
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/tree"
 )
 
 // A local bearer profile. No secret is persisted in the asset catalog,
@@ -25,36 +25,11 @@ type Review struct {
 	Publish     bool   `json:"publish,omitempty"`
 }
 
-// Outside resolves existing parent links before checking a new destination.
-func Outside(project, file string) (string, error) {
-	abs, err := filepath.Abs(file)
-	if err != nil {
-		return "", err
-	}
-	parent, err := filepath.EvalSymlinks(filepath.Dir(abs))
-	if err != nil {
-		return "", err
-	}
-	base, err := filepath.EvalSymlinks(project)
-	if err != nil {
-		return "", err
-	}
-	real := filepath.Join(parent, filepath.Base(abs))
-	rel, err := filepath.Rel(base, real)
-	if err == nil && filepath.IsLocal(rel) {
-		return "", fmt.Errorf("choose a path outside the project")
-	}
-	if !model.SafeName(filepath.Base(real)) {
-		return "", fmt.Errorf("unsafe destination name")
-	}
-	return real, nil
-}
-
 func (r *Repo) Issue(name, file string) (string, error) {
 	if !model.ValidID(name) {
 		return "", fmt.Errorf("invalid identity name %q", name)
 	}
-	file, err := Outside(r.Dir, file)
+	file, err := tree.Outside(r.Dir, file)
 	if err != nil {
 		return "", err
 	}

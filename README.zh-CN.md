@@ -40,6 +40,7 @@ python examples/demo.py shop ../be-shop
 | 文件 | 看什么 |
 | --- | --- |
 | `gap.html` | 在 Atlas 中从 `west.Quote` 追到商店声明的 [退款要求](examples/refunds.json)。 |
+| `gap.guide.md`、`after.guide.md` | 用[交接指南](docs/工具协议.md#按位置交接)查漏测位置、要求持有者、提案、实跑回执及导出测试。 |
 | `denied.json` | 单独增加西区时，BE 拒绝了修改。脚本会核实西区目录没有写入，历史也没有增加。 |
 | `joint.json` | Guard 参照北区案例拟出第二份提案。比较两项编辑，看看谁持有新增的测试。 |
 | `after.html` | 查看 BE 确认采用后的变化。Atlas 展示结果，Guard 起草修改，两者都不能批准修改。 |
@@ -54,7 +55,7 @@ python examples/demo.py shop ../be-shop
 
 ## 只用 Go 动手试
 
-想自己做一次选版和回退，可以从双区运费练习开始。取得源码后，只需完整 Go SDK。首次练习无需联网、账号、Python 或插件。当前示例使用 Go 1.27.5 在 Windows 和 Linux 的 amd64 平台上验证。只构建和运行可信源码。
+想自己做一次选版和回退，可以从双区运费练习开始。取得源码后，准备完整的 Go 1.27.5 或更高版本 SDK。Windows 和 Linux 的 amd64 检查使用 [engine/go.mod](engine/go.mod) 声明的最低版本。首次练习无需联网、账号、Python 或插件。只构建和运行可信源码。
 
 在源码目录旁新建一个空目录 `be-try`。若已存在，请另选新名字，同步替换下列路径。在源码根目录运行。
 
@@ -79,17 +80,21 @@ cd ../be-try
 
 核对 BE 版本、宿主平台、Go 版本和快照格式。留在 `be-try`，打开[双区运费任务单](docs/试用.md)。试着只降低北区的免邮门槛，再看看商店的一条新要求能否阻止回退。
 
+[双区模板](engine/internal/shiptemplate/README.md)是独立选版的 Bubble。构建时，Go 把选中版本的材料嵌入程序。[浏览目录](samples/shipping/)由 `be example` 展开。完成首次尝试后，可从源码根目录[重放回归检查](docs/验证.md)。
+
 ## 继续探索
 
-回到源码根目录。以下两条演示也需要 Python 3.10+ 和完整 Go SDK，各自使用尚不存在的输出目录。
+回到源码根目录。以下演示也需要 Python 3.10+ 和完整 Go SDK，各自使用尚不存在的输出目录。
 
 ```sh
 python examples/demo.py rates ../be-rates
 python examples/demo.py engine ../be-engine
+python -B -X utf8 examples/exchange.py ../be-transfer
 ```
 
 - **同版，不同策略。** [费率样例](samples/rates/README.md)让两个位置共用同一实现。看看服务繁忙时，谁会重试、谁会立即返回部分结果。
 - **让引擎修改自己。** 比较 `../be-engine/impact.html` 的影响预估与 `verified.html` 的实际结果。脚本更换验证证据的保留策略，再用新版引擎回退。此演示会多次完整构建。
+- **离线交换。** [0.7 开发版演练](docs/离线交换.md)对比完整私有恢复和三次分批入库。跟踪一个未选版本、一次零新增对象的回退、双方分叉和反向补齐。接收方自行决定是否采用。演练只用合成样例。
 
 下图是早期演示中 Atlas 展示的依赖路径。短引用仅作示意。
 
@@ -114,11 +119,11 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## 后续计划
 
-**优先让交接更容易。** 假设你刚接手 `west.Quote`。谁在用它？谁持有退款测试？什么时候需要回头读商店的规则？我们希望 Atlas 能按使用位置导出一份简短的 Markdown 指南，列出使用方、相关要求和验证结果的出处，标明哪些证据缺失或过期，并提示接下来该读哪个文件。
+**优先让交接更容易。** 0.7 开发版的 [Atlas 可以按位置生成指南](docs/工具协议.md#按位置交接)。假设你刚接手 `west.Quote`，对照退款演示中的 `gap.guide.md` 和 `after.guide.md`。谁持有覆盖要求？采用回执能说明本次实际验证了什么？我们在检验指南对哪些任务有帮助，目前按需使用。
 
 以下方向也在探索中，尚未排定发布计划。
 
-- **多语言支持。** BE 0.6 支持用 Go 实现组件。我们计划先为 `south.Rate` 这一个端口试做 Python 适配器。它能否验证每个入口都会在调用计费函数前拦下[超过 50 公斤](samples/rates/watch/events.go)的包裹？
+- **多语言支持。** BE 支持用 Go 实现组件。我们计划先为 `south.Rate` 这一个端口试做 Python 适配器。它能否验证每个入口都会在调用计费函数前拦下[超过 50 公斤](samples/rates/watch/events.go)的包裹？
 - **版本兼容性。** 哪些版本满足各个使用方的要求？按使用位置逐版对照，解释失败原因，区分检查失败、检查受阻和证据缺失。
 - **契约保证。** 使用方能否分别要求样例测试、静态分析、逐次调用检查或执行环境强制限制？还要追踪子组件继承了哪些限制，以及调用方可以委托哪些操作。
 - **架构演进。** 区分类型引用和实际调用，分清改名、替换与位置迁移，识别遗留、新增和复发的违规。
@@ -134,8 +139,8 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## 作者、反馈与许可
 
-Tiange Xia（[@0de2Ech0](https://github.com/0de2Ech0)）发起了 BubbleEngine 项目并完成原始设计。参见[项目简史](HISTORY.md)与[贡献记录](AUTHORS.md)。
+[Tiange Xia](https://github.com/0de2Ech0) · [项目简史、贡献与名称说明](docs/PROJECT.md#简体中文)
 
 欢迎通过 [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues)、[反馈表](docs/反馈.md)或 [xyatyan@gmail.com](mailto:xyatyan@gmail.com) 分享第一次卡住的位置。反馈完全自愿，请勿附上私有代码、个人信息或完整日志。
 
-项目自有软件按 [Apache License 2.0](LICENSE) 提供。另见 [NOTICE](NOTICE)、[第三方声明](THIRD_PARTY_NOTICES.md)、[项目名称](TRADEMARK.md)和[参与说明](CONTRIBUTING.md)。
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与说明](CONTRIBUTING.md)

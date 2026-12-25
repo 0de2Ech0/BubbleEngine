@@ -20,7 +20,7 @@ func TestImportPlanIsABoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("go.mod", []byte("module example.org/unit\n\ngo 1.22.1\n"))
+	put("go.mod", []byte("module example.org/unit\n\ngo 1.27.5\n"))
 	put("unit.go", []byte("package unit\nfunc Unit() int {return 6}\n"))
 	out, err := Run(target, []string{"import", source, "--id", "unit", "--preview"})
 	if err != nil {
@@ -47,7 +47,7 @@ func TestRepeatImportAfterInterruptedPreparation(t *testing.T) {
 			if label == "empty" {
 				target = t.TempDir()
 			}
-			for name, data := range map[string]string{"go.mod": "module example.org/fresh\n\ngo 1.22.1\n", "price.go": "package fresh\nfunc Price() int{return 5}\n"} {
+			for name, data := range map[string]string{"go.mod": "module example.org/fresh\n\ngo 1.27.5\n", "price.go": "package fresh\nfunc Price() int{return 5}\n"} {
 				if err := os.WriteFile(filepath.Join(source, name), []byte(data), 0644); err != nil {
 					t.Fatal(err)
 				}

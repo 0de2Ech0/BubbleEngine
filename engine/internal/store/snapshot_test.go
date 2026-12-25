@@ -54,7 +54,8 @@ func TestSnapshotNeverReplacesAnExistingFile(t *testing.T) {
 	if err := os.WriteFile(name, []byte("mine"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := saveNew(name, []byte("snapshot")); err == nil {
+	r := proofRepo(t)
+	if _, err := r.SaveSnapshot(name, r.State.Root); !os.IsExist(err) {
 		t.Fatal("occupied path should be rejected")
 	}
 	if data, _ := os.ReadFile(name); string(data) != "mine" {

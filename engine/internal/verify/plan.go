@@ -17,6 +17,7 @@ const (
 
 type Options struct {
 	Scope []string
+	Quick bool
 	Force bool
 	Mode  string
 }
@@ -58,13 +59,9 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 	if o.Mode != "all" && o.Mode != "external" && o.Mode != "internal" {
 		return nil, fmt.Errorf("invalid test mode %q", o.Mode)
 	}
-	var targets []string
-	for _, at := range o.Scope {
-		list, err := Targets(v, at)
-		if err != nil {
-			return nil, err
-		}
-		targets = append(targets, list...)
+	selected, err := testScope(v, idx, o)
+	if err != nil {
+		return nil, err
 	}
 	plan := &Plan{view: v, idx: idx, Env: e, options: o, want: map[string][]string{}}
 	report := &plan.Report
@@ -72,6 +69,7 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 		report.Root = v.Root.Ref
 	}
 	report.Scope = o.Scope
+	report.Quick = o.Quick
 	report.Environment = e.ID
 	report.Mode = o.Mode
 	report.CompilerCache = "Go build cache enabled, test result cache disabled (-count=1)"
@@ -83,18 +81,20 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !matches(unit.Dir, targets) {
+		if !selected(unit) {
 			report.NotRun = append(report.NotRun, all...)
 			continue
 		}
 		wanted := all
 		if o.Mode != "all" {
-			wanted, err = requirements(v, idx, id, o.Mode)
-			if err != nil {
-				return nil, err
-			}
+			// Partition the sorted declarations once. Keep excluded checks
+			// visible without parsing the same test files again.
+			wanted = all[:0]
+			prefix := id + "::"
 			for _, name := range all {
-				if !slices.Contains(wanted, name) {
+				if inMode(strings.TrimPrefix(name, prefix), o.Mode) {
+					wanted = append(wanted, name)
+				} else {
 					report.NotRun = append(report.NotRun, name)
 				}
 			}
