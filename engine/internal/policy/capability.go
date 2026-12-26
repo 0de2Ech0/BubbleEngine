@@ -5,7 +5,7 @@ import (
 	"path"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Capabilities can narrow down the tree, never widen. Reject a call cycle

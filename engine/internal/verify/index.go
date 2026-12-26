@@ -11,7 +11,7 @@ import (
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // One unit is a Go test package, including its external test package.
@@ -33,6 +33,7 @@ type Unit struct {
 type Index struct {
 	target    emit.Target
 	active    map[string]bool
+	shared    []string
 	ToolNeeds []Requirement     `json:"toolNeeds,omitempty"`
 	Effects   map[string]Effect `json:"effects,omitempty"`
 	Units     map[string]*Unit  `json:"packages"`
@@ -144,6 +145,7 @@ func Analyze(v emit.View) (Index, error) {
 		}
 	}
 	idx.Build = model.Digest(model.Encode(build))
+	idx.shared = shared
 	context := model.Digest(model.Encode(shared))
 	production := map[string]string{}
 	for id, u := range idx.Units {

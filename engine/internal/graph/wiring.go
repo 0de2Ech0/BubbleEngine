@@ -8,7 +8,7 @@ import (
 
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/gosyntax"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Position is an occurrence, specific to this expansion.

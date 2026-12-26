@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/policy"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"

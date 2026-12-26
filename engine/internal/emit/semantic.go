@@ -14,7 +14,7 @@ import (
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // One universe per candidate. The only package sources available to go/types

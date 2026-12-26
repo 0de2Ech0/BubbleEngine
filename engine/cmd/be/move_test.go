@@ -10,8 +10,8 @@ import (
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestPortableProposalPreservesTypedOwnerAndObserver(t *testing.T) {
@@ -138,6 +138,62 @@ func TestMoveTracksWiresAndKeepsConsumerDecisionsExplicit(t *testing.T) {
 	}
 	if r.State.Root != root {
 		t.Fatal("planning adopted a candidate")
+	}
+}
+
+func TestRelocateCanonicalDirectoryAndSharedWire(t *testing.T) {
+	db, base := fixture.NativeMinimal()
+	raw, err := emit.Render(db, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := emit.Pack(db, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, v := initShop(t, db, root)
+	rename := func(dest string) (model.Proposal, string) {
+		t.Helper()
+		out, err := makePlan(r, v, []string{"--relocate", "rate=" + dest})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := out.(model.Proposal)
+		ref, _, err := r.Rebuild(p, r.Actor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p, ref
+	}
+	implicit, a := rename("tariff")
+	explicit, b := rename("tariff:tariff")
+	_, custom := rename("tariff:prices")
+	if a != b || !bytes.Equal(model.Encode(implicit), model.Encode(explicit)) || a == custom {
+		t.Errorf("rate relocation: implicit %s, explicit default %s, custom %s", a, b, custom)
+	}
+	// Both ends would edit north.Rate. Neither order may silently win.
+	for _, pair := range [][2]string{{"north=shop", "rate=tariff"}, {"rate=tariff", "north=shop"}} {
+		_, err := makePlan(r, v, []string{"--relocate", pair[0], "--relocate", pair[1]})
+		if err == nil || !strings.Contains(err.Error(), "duplicate link edit at ./north.Rate") {
+			t.Errorf("relocating %v: expected a conflict on north.Rate, got %v", pair, err)
+		}
+	}
+	if r.State.Root != root {
+		t.Fatal("relocation planning changed the selection")
+	}
+	// Renaming to a previously customized directory also restores the default.
+	v, err = emit.Render(db, custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x, y model.Proposal
+	for dest, p := range map[string]*model.Proposal{"prices": &x, "prices:prices": &y} {
+		if err := planMove(p, v.Root, "--relocate", "tariff="+dest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(model.Encode(x), model.Encode(y)) || x.Edits[1].Slot.After.Dir != "" {
+		t.Errorf("tariff=prices must omit the inherited default directory, got %q", x.Edits[1].Slot.After.Dir)
 	}
 }
 

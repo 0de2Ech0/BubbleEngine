@@ -9,8 +9,8 @@ import (
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
-	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/selection/model"
+	"example.org/bubbleengine/internal/repository/store"
 )
 
 // Verify that a published pair is precisely one packing step apart.

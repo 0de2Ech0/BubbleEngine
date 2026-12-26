@@ -8,7 +8,7 @@ import (
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestFrozenInputsIncludeFileSetAndDirtyBytes(t *testing.T) {

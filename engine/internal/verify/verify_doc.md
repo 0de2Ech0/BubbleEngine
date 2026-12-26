@@ -3,7 +3,7 @@
 # verify
 
 - at: `verification/verify`
-- ref: `verify@868c5e6912f504f951cc78e96f0ebe3e193fe644077f257ba0bdc0193edf7aa7`
+- ref: `verify@5a3611dc01a6d73bd547e91be917719d055cd3951018095f796a57a786990167`
 - Go package: `verify`
 
 Plan obligations, run Go and issue or replay evidence.

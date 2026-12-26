@@ -3,10 +3,10 @@
 # emit
 
 - at: `emit`
-- ref: `emit@4de76e7dbc7a3e373275c86b53b02388b3ac30dd4de6921482aa98982ce82e3a`
+- ref: `emit@ea0208d8b688c5c2f32a13ae5fd4b8ea6f74d787d2f61b5ccab8a3683a12538a`
 - Go package: `emit`
 
-Emit checked, directly callable Go packages and their tests.
+Generate checked native Go packages and tests. Reuse the same contract generator in disposable debug shells.
 
 ## Ports
 

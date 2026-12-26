@@ -4,7 +4,7 @@
 
 ## 源码中可以找到什么
 
-- [引擎](engine/)、[Atlas](plugins/atlas/) 和 [Guard](plugins/guard/) 各有对应的[源码快照](roots/)。快照中也有可恢复的源码、文档、测试及资源。重新导出时请同时核对这些材料的原始声明。
+- [引擎](engine/)、[Atlas](plugins/atlas/)、[Clean](plugins/clean/) 和 [Guard](plugins/guard/) 各有对应的[源码快照](roots/)。快照中也有可恢复的源码、文档、测试及资源。重新导出时请同时核对这些材料的原始声明。
 - [双区运费示例](examples/projects/shipping/)与[其他示例](examples/projects/)、[演示脚本](examples/scripts/)包含项目配方、源码、规则、测试和输入数据（`be` 二进制不再内嵌示例模板）。
 - Atlas 将[网页模板](plugins/atlas/index.html)、[样式](plugins/atlas/style.css)和[脚本](plugins/atlas/app.js)嵌入工具，生成的页面还包含使用者所选的视图内容。样式引用本机字体。分享页面前，请核对展示内容与可公开范围。
 

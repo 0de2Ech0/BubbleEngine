@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestIndependentCoverageAndMissingFacts(t *testing.T) {

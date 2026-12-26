@@ -1,7 +1,7 @@
 package gosyntax
 
 import (
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 	"fmt"
 	"go/ast"
 	"go/parser"

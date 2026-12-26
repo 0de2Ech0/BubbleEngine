@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
-	"example.org/bubbleengine/internal/store"
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/repository/store"
+	"example.org/bubbleengine/internal/repository/transfer"
+	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
@@ -39,6 +39,11 @@ const usage = `BubbleEngine · Go
   be publish . --portable [--preview]   package the selected project without drafts
   be adopt SLOT=REF... [--preview]    verify and select together
   be graph                   inspect production and test dependencies
+  be explain [--at SLOT [--quick]] [--draft SLOT | --from REF | --plan FILE]
+             [--limit KIND] [--test-limit KIND]   read-only forecast, input deltas and rule owners
+  be debug (--at SLOT.GIVE | --func SLOT.NAME) [--raw] [--draft SLOT]
+           [--args JSON_ARRAY] [--stub NAME=JSON ...] [--out NEW_DIR] [--run [--timeout 45s]]
+           Native diagnostic only. Use --run only with trusted code. No test evidence.
   be view [--plan FILE | --from REF --to REF] [--out FILE]
   be view --snapshot FILE [--before FILE] [--out FILE]
   be plan [--from FILE] --slot NAME=SOURCE | --select SLOT=REF | --copy OWNER:ID=TARGET:ID --out FILE
@@ -297,6 +302,12 @@ func Run(dir string, args []string) (any, error) {
 	}
 	if cmd == "test" {
 		return testCommand(r, v, rest)
+	}
+	if cmd == "explain" {
+		return explainCommand(r, v, rest)
+	}
+	if cmd == "debug" {
+		return debugCommand(r, v, rest)
 	}
 	if cmd == "graph" && len(rest) == 0 {
 		return verify.Analyze(v)

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestBadLinksFailAtTheEndpoint(t *testing.T) {

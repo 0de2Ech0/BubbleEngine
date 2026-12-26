@@ -8,7 +8,7 @@ import (
 
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // report/1 is a closed writer. No source selected by a collaborator may

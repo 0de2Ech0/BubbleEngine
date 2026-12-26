@@ -9,11 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 type Environment struct {
@@ -144,6 +145,10 @@ func ConditionsFor(authority string, target emit.Target) (Environment, error) {
 	e.ID = model.Digest(model.Encode([]any{e, e.env, authority}))
 	return e, nil
 }
+
+// ProcessEnv returns an independent copy of the offline Go environment
+// for local diagnostic processes. It grants no access to evidence.
+func (e Environment) ProcessEnv() []string { return slices.Clone(e.env) }
 
 func (e Environment) Recheck() error {
 	now, err := ConditionsFor(e.authority, emit.Target(e.Platform))

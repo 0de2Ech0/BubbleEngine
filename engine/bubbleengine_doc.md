@@ -3,7 +3,7 @@
 # bubbleengine
 
 - at: `.`
-- ref: `bubbleengine@12039b1ed7efb4c4e894eadf465f23b0361f959d7f1a73315d060eb09ace7f36`
+- ref: `bubbleengine@f262b3be967adb6c788bd63f84a476d594e7b0b8ba42b3343cad81c08f17e6d3`
 - composite
 
 Local, self-hosted Go development.
@@ -27,20 +27,21 @@ Local, self-hosted Go development.
 - `be:transfer` → `repository/transfer`
 - `be:verify` → `verification/verify`
 - `be:events` → `verification/events`
+- `be:bed` → `command/bed`
 
 ## Slots
 
 - `boundary` in `internal/boundary` → `boundary@5ff9bae97a1dda35bc0fa1cdd068ff27a7b301417277e137d6da8d75cfd9f94e` (open: false)
 - `graph` in `internal/graph` → `graph@9ff85113055a4edbd5153717bbbf68d2f1bc343a5c047afe8c0a367cc4ea4958` (open: false)
-- `policy` in `internal/policy` → `policy@3b7fe640f1181e3e9f9d194a905ae1dc1f79a1371ae0f726237f2f1c72a30205` (open: false)
-- `emit` in `internal/emit` → `emit@4de76e7dbc7a3e373275c86b53b02388b3ac30dd4de6921482aa98982ce82e3a` (open: false)
-- `tree` in `internal/tree` → `tree@9078a4cd1776526851fde078be7be730cde73fb74908fa3f2678ec7e636c490b` (open: false)
+- `policy` in `internal/policy` → `policy@7a9eccbd94d0001df6749dac31d2309bcf9c509e9651c342cff8a3ea15fac3a7` (open: false)
+- `emit` in `internal/emit` → `emit@ea0208d8b688c5c2f32a13ae5fd4b8ea6f74d787d2f61b5ccab8a3683a12538a` (open: false)
+- `tree` in `internal/tree` → `tree@43923a0d3a9f77a07a340077254bfbc1ec9596b5c91be105908af08a17060faf` (open: false)
 - `fixture` in `internal/fixture` → `fixture@2509ea40d8085f3b2e187c4907c2acf886263dc000b7b0f824a3824e3ec62195` (open: false)
-- `gosyntax` in `internal/gosyntax` → `gosyntax@7c328677f4bc973e790a77809c157f264647fa3012d9a74fb91ef3c21699e982` (open: false)
-- `selection` in `internal` → `selection@dcc59040d0383a6544a5c4687c9f3902f71514d85946258384b2f7d7e73616d6` (open: false)
-- `command` in `cmd/be` → `command@5b57fff322e02ff69f859ea2e530cd230c194f9d8297472e0a5dea6ac74ae2d7` (open: false)
-- `repository` in `internal` → `repository@761a96fba78f6032677cc56542fc3c0840b6598d861589c34f8ac657b6b0246f` (open: false)
-- `verification` in `internal/verify` → `verification@8ab9b03fbe9fc07067e73226235545acd30d426b20e7a117ce9a7f6e45ec5bfe` (open: false)
+- `gosyntax` in `internal/gosyntax` → `gosyntax@7fcc185bbf7b092345b6510eb8b077e840c47a8001ed5a895dc7aa6aa31818b1` (open: false)
+- `selection` in `internal/selection` → `selection@dcc59040d0383a6544a5c4687c9f3902f71514d85946258384b2f7d7e73616d6` (open: false)
+- `command` in `cmd/be` → `command@998ad4031c3e036bd2f5a7930b8be66fcdbc4335684f403d360043137078c99e` (open: false)
+- `repository` in `internal/repository` → `repository@c33ac2d2235ef15296e6affc973e9f9a1814d8d4279a094cc67dc4717733a8e6` (open: false)
+- `verification` in `internal/verify` → `verification@736dccb81c9e6927ef182d1ba47da12c7ed08bb5c431ff970c6e52d672f53215` (open: false)
 
 ## Wiring
 
@@ -63,6 +64,16 @@ Local, self-hosted Go development.
 - binding (owner `.`): `{"with":{"position":"repository/provenance"},"id":"no_toolchain","target":"self","timing":"architecture","check":"independent@26cc3a48952e3b20a6f575ecdb41de65428ce56ade11d5ebd884e72235382a18"}`
 - binding (owner `.`): `{"with":{"position":"repository/provenance"},"id":"memory_tests","target":"self","timing":"architecture","check":"memory_tests@adba3e69e2fff7c67621b7d36f3f635f2ba140d4ae1eb6e71c295bf8095bc078"}`
 - binding (owner `.`): `{"id":"one_decision","target":"self","timing":"architecture","check":"paired@a9007c6eec5737c692f5edf69710e495e3137a2fb149c9bfb3e36779870beedb"}`
+- binding (owner `.`): `{"with":{"dependency":"os","position":"command/bed"},"id":"bed_no_os","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"os/exec","position":"command/bed"},"id":"bed_no_process","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:store","position":"command/bed"},"id":"bed_no_store","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:transfer","position":"command/bed"},"id":"bed_no_transfer","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:verify","position":"command/bed"},"id":"bed_no_verify","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:tree","position":"command/bed"},"id":"bed_no_checkout","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:entry","position":"command/bed"},"id":"bed_no_entry","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:bed","position":"emit"},"id":"emit_no_bed","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:bed","position":"verification/verify"},"id":"verify_no_bed","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
+- binding (owner `.`): `{"with":{"dependency":"be:bed","position":"repository/store"},"id":"store_no_bed","target":"self","timing":"architecture","check":"independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7"}`
 
 ## Rules, probes and verifiers
 
@@ -94,6 +105,16 @@ Keep compatibility decisions independent of Go syntax, type analysis and process
 - assertion: `{"version":1,"for":{"at":"$position","implementation":"go","kind":"position"},"forbid":{"at":"=at","kind":"dependency","mode":"production","path":"go/printer"}}`
 - assertion: `{"version":1,"for":{"at":"$position","implementation":"go","kind":"position"},"forbid":{"at":"=at","kind":"dependency","mode":"production","path":"go/scanner"}}`
 - assertion: `{"version":1,"for":{"at":"$position","implementation":"go","kind":"position"},"forbid":{"at":"=at","kind":"dependency","mode":"production","path":"go/doc"}}`
+
+### independent
+
+- ref: `independent@f28a73ee75e50ab5f81aae23fae1accf7305555cd9f58cbf391442871ba1e7a7`
+- architecture rule
+- effect: `pure`
+
+Exclude a reachable import from a selected package and its tests.
+- assertion: `{"version":1,"for":{"at":"$position","implementation":"go","kind":"position"},"forbid":{"at":"=at","kind":"dependency","mode":"production","path":"$dependency"}}`
+- assertion: `{"version":1,"for":{"at":"$position","implementation":"go","kind":"position"},"forbid":{"at":"=at","kind":"dependency","mode":"test","path":"$dependency"}}`
 
 ### memory_tests
 

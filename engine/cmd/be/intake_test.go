@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/repository/store"
 	"example.org/bubbleengine/internal/tree"
 )
 

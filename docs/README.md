@@ -11,6 +11,7 @@
 | 第一次动手体验 BE | [快速上手](快速上手.md)（纯 Go 双区练习 + 三段本地演练） | [示例目录总览](../examples/README.md) |
 | 理解设计理念、内核分层与核心抽象 | [架构与编程模型](架构与编程模型.md) | [引擎源码导览](../engine/docs/model.md) · [Atlas 多组件样板](../plugins/atlas/) |
 | 查日常命令、读回执、配合 Git 或离线交换 | [命令行与协作手册](命令行与协作手册.md) | [CLI 速查](../engine/docs/cli.md) · [契约与 Go 支持范围](../engine/docs/checks.md) · [固定根与恢复](../engine/docs/rebuild.md) |
+| 诊断重跑原因、隔离调试与只读质量审阅 | [Clean 质量插件](../plugins/clean/README.md) · [重跑原因与隔离调试](../engine/docs/cli.md#隔离调试) | [引擎自组合与调试边界](../engine/docs/model.md#隔离工程的边界) |
 | 开发外置工具、验证器、语言适配器或隔离后端 | [扩展协议与一致性测试](协议/README.md) | [官方一致性套件](../ci/conformance/run.py) |
 | 让 Coding Agent 在围栏内安全协作 | [官方 Agent Skill](../skills/README.md) | [参与与仓库规范](../AGENTS.md) |
 | 从源码复验、提交改进或反馈问题 | [仓库复验与 CI](../ci/README.md) · [参与说明](../CONTRIBUTING.md) | [项目简史、署名与名称](PROJECT.md#简体中文) |

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"example.org/bubbleengine/internal/model"
-	"example.org/bubbleengine/internal/store"
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/selection/model"
+	"example.org/bubbleengine/internal/repository/store"
+	"example.org/bubbleengine/internal/repository/transfer"
 )
 
 func TestExchangeProjectsOnlyAnExplicitReviewedPublication(t *testing.T) {

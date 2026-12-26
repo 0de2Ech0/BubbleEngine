@@ -3,7 +3,7 @@
 # entry
 
 - at: `entry`
-- ref: `entry@c7a27c8c4ff89d29833a7bd16af1acd49387eb779746a48016866dd75db2be61`
+- ref: `entry@3d1d347476e4dc84c0c2847c42248578db0fc720ccb2d40baef3a96308cd28ce`
 - Go package: `main`
 
 Own arguments, files, local links and the embedded HTML page.

@@ -3,15 +3,16 @@
 # command
 
 - at: `command`
-- ref: `command@5b57fff322e02ff69f859ea2e530cd230c194f9d8297472e0a5dea6ac74ae2d7`
+- ref: `command@998ad4031c3e036bd2f5a7930b8be66fcdbc4335684f403d360043137078c99e`
 - composite
 
-Dispatch commands and check validator upgrades against the pinned compatibility decision.
+Dispatch project operations, evaluate validator upgrades and keep debug projections outside verification and storage.
 
 ## Slots
 
-- `entry` in `.` → `entry@603cf355c801e17bbf38be35dbf43b71c40912565fa6031224eb857e9ed77dad` (open: false)
+- `entry` in `.` → `entry@6cc4218224a4be31dcb162241ace639515e7fc5be6a9195a74d6c8692bf1287d` (open: false)
 - `compat` in `internal/compat` → `compat@8d65bd0a8116b7992d689383e45950ae9fbc3df4a00e91aae8d0803a86576abf` (open: false)
+- `bed` in `internal/bed` → `bed@1afa0d7821cdc1b56df6ff52597b289947a0c733863d76ddd347e0309fe5e499` (open: false)
 
 ## Wiring
 

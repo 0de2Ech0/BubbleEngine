@@ -3,7 +3,7 @@
 # policy
 
 - at: `policy`
-- ref: `policy@3b7fe640f1181e3e9f9d194a905ae1dc1f79a1371ae0f726237f2f1c72a30205`
+- ref: `policy@7a9eccbd94d0001df6749dac31d2309bcf9c509e9651c342cff8a3ea15fac3a7`
 - Go package: `policy`
 
 Apply owner requirements and bound the verification closure.

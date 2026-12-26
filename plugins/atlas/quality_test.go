@@ -50,7 +50,7 @@ func Other(){}
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := string(q.Markdown(analysis.View{}, analysis.Report{Checkout: c}, 2, nil))
+	data := string(legacyNote(&q, analysis.View{}, analysis.Report{Checkout: c}, 2, nil))
 	for _, s := range []string{"1 / 2", "ok.go:3", "Quote", "复杂度 3", "missing.go", "drift.go", "bad.go", "无法解析", "未指定负例", "未提供比较基线"} {
 		if !strings.Contains(data, s) {
 			t.Error(s, data)
@@ -59,7 +59,7 @@ func Other(){}
 	if strings.Contains(data, "Stale") || strings.Count(data, "复杂度 3") != 1 {
 		t.Fatal(data)
 	}
-	if strings.Contains(string(q.Markdown(analysis.View{}, analysis.Report{Checkout: c}, 3, nil)), "ok.go:3") {
+	if strings.Contains(string(legacyNote(&q, analysis.View{}, analysis.Report{Checkout: c}, 3, nil)), "ok.go:3") {
 		t.Fatal("threshold ignored")
 	}
 }

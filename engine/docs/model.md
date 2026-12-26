@@ -27,7 +27,7 @@
 
 ## 位置无关封装
 
-把 `selection` 从 `internal` 搬到 `internal/selection`，改变的是父级的 `slots[].dir`。`selection/model` 的作者写普通 Go 导入。已封装的版本在导入字面量中用 `"be:boundary"` 指向逻辑目标。声明该名字的组合用 `{"name":"boundary","slot":"boundary"}` 把它绑定到本组合中的相对位置。导出时，适配器把它还原成当前模块的 Go 包路径。这个例子中的包落在 `internal/boundary`，换过目录后同一份存储源码可以导出不同的 Go 字节。
+把 `boundary` 从 `internal/boundary` 搬到 `internal/types`，改变的是父级的 `slots[].dir`。`selection/model` 的作者写普通 Go 导入。已封装的版本在导入字面量中用 `"be:boundary"` 指向逻辑目标。声明该名字的组合用 `{"name":"boundary","slot":"boundary"}` 把它绑定到本组合中的相对位置。导出时，适配器把它还原成当前模块的 Go 包路径。这次移动会把 `selection/model` 的原生导入从 `example.org/bubbleengine/internal/boundary` 改为 `example.org/bubbleengine/internal/types`，其存储源码与版本保持不变。
 
 每个声明 `targets` 的组合都有自己的名字表。查找从最近一层开始，也在这一层结束。上层若要使用内部的类型包，必须显式命名目标位置。外部测试导入自己时使用保留名 `be:self`。重复挂载按位置展开，两个相同版本的包仍有各自的 Go 类型身份。端口接线、消费者的测试和架构要求继续由原持有者决定。逻辑名字不授予文件权限，也不能替代一次测试。
 
@@ -41,17 +41,18 @@
 
 | 要改变的决定 | 位置和入口 | 先读哪条路径 |
 |---|---|---|
-| 兼容替换 | `selection/compat.Compatible`、`command/compat.Compatible` | [选择判断](../internal/compat/choice.go)、[公开类型](../internal/boundary/choice.go)、[Go 身份](../internal/emit/semantic.go) |
-| 哪个选择变成新版本 | `selection/model.Reference`、`SelectMany` | [模型](../internal/model/assets.go)、[联合选择](../internal/model/batch.go) 重建必要的祖先 |
+| 兼容替换 | `selection/compat.Compatible`、`command/compat.Compatible` | [选择判断](../internal/selection/compat/choice.go)、[公开类型](../internal/boundary/choice.go)、[Go 身份](../internal/emit/semantic.go) |
+| 哪个选择变成新版本 | `selection/model.Reference`、`SelectMany` | [模型](../internal/selection/model/assets.go)、[联合选择](../internal/selection/model/batch.go) 重建必要的祖先 |
 | 端点在哪里相遇 | `graph.Expand` | [展开与接线](../internal/graph/wiring.go) 拒绝包含环、缺失提供者与错误方向 |
 | 规则归谁 | `policy.Attach`、`EditBinding` | [端口挂载](../internal/policy/contracts.go)、[准入操作](../internal/policy/admission.go)、[验证职责](../internal/policy/meta.go) |
 | 应该生成哪些调用 | `emit.Render` | [文件与调用](../internal/emit/emit.go)、[原生包装](../internal/emit/wrappers.go)、[观察归属](../internal/emit/groups.go) |
 | 哪些字节可以读写 | `tree.ReadDraft`、`PlanFiles` | [特定位置读回与三值比较](../internal/tree/worktree.go)、[接入](../internal/tree/intake.go) |
 | 什么必须重跑 | `verification/verify.Targets`、`TestResults` | [依赖输入](../internal/verify/index.go)、[判定](../internal/verify/plan.go)、[执行](../internal/verify/run.go) |
-| 生效和中断后怎么办 | `repository/store.OpenRepo`、`Recover` | [选版提交](../internal/store/repo.go)、[证据](../internal/store/evidence.go)、[恢复](../internal/store/recovery.go) |
-| 来源操作与闭包是否一致 | `repository/provenance.Ledger`、`Selection` | [来源投影与分叉](../internal/provenance/history.go)、[差集与清单](../internal/provenance/difference.go) |
-| 归档和交换怎样落地 | `repository/transfer.Backup`、`Receive` | [恢复](../internal/transfer/restore.go)、[交付编排](../internal/transfer/receive.go)、[锁内入库](../internal/store/delivery.go) |
+| 生效和中断后怎么办 | `repository/store.OpenRepo`、`Recover` | [选版提交](../internal/repository/store/repo.go)、[证据](../internal/repository/store/evidence.go)、[恢复](../internal/repository/store/recovery.go) |
+| 来源操作与闭包是否一致 | `repository/provenance.Ledger`、`Selection` | [来源投影与分叉](../internal/repository/provenance/history.go)、[差集与清单](../internal/repository/provenance/difference.go) |
+| 归档和交换怎样落地 | `repository/transfer.Backup`、`Receive` | [恢复](../internal/repository/transfer/restore.go)、[交付编排](../internal/repository/transfer/receive.go)、[锁内入库](../internal/repository/store/delivery.go) |
 | 命令怎样串起一次提案 | `command/entry.Run` | [命令入口](../cmd/be/main.go)、[构造、验证与生效](../cmd/be/change.go) |
+| 在哪里截断调试调用 | `command/bed.Build`、`emit.Debug` | [隔离工程](../cmd/be/internal/bed/project.go)、[调试契约壳](../internal/emit/debug.go)、[显式执行](../cmd/be/debug_run.go) |
 | 最小用例 | `fixture.Minimal`、`fixture.NativeMinimal` | [内存模型与原生源码](../internal/fixture/minimal.go)，测试可直接换一个组件 |
 
 ### 从使用位置看四个组合
@@ -60,6 +61,7 @@
 selection     model.Compatible → compat.Compatible
               self.Readable → model.Readable
 command       entry.Compatible → compat.Compatible
+              entry → bed → emit             （Go 导入）
 repository    store.Readable → self.Readable → selection.Readable
               transfer → store → provenance  （Go 导入）
 verification  verify.Parse → events.Parse
@@ -74,11 +76,13 @@ be test --at repository
 be test --at verification/events --quick
 ```
 
-`selection` 和 `repository` 的文件都放在 `internal`。普通 `--at` 沿逻辑子树选包，并保留固定观察器和验证器。`--quick` 只跟随相关辅助包。两者都保持整库构建。组合持有的架构规则在验证该组合或祖先时检查，根规则要在整根验证中检查。授权也按位置路径核对。Go 的直接导入仍受 Go 可见性和显式架构规则约束，组合本身不会自动隔离进程或文件。
+`selection` 的[转发包](../internal/selection/zz_bubble.go)、模型与兼容判断放在 `internal/selection/`，`repository` 的[组合说明](../internal/repository/repository_doc.md)和三个子包放在 `internal/repository/`。`repository/store` 导入 `internal/selection` 取得 `Readable` 的转发实现。
+
+普通 `--at` 沿逻辑子树选包，并保留固定观察器和验证器。`--quick` 只跟随相关辅助包。两者都保持整库构建。组合持有的架构规则在验证该组合或祖先时检查，根规则要在整根验证中检查。授权也按位置路径核对。Go 的直接导入仍受 Go 可见性和显式架构规则约束，组合本身不会自动隔离进程或文件。
 
 两处 `compat` 共用一个不可变版本。导出后两个 Go 包各有源码和测试，回执按位置区分。引擎根将缺口、方向、新增需求、等价别名及异包同名五项验收绑定在 `selection/compat`，并用 `one_decision` 检查两处引用相同、两个使用方都接入对应端口。`command/compat` 的局部通过不能代替另一处的外部验收。其他项目可按各自契约独立选版。
 
-只修改 `internal/compat` 的手写输入，先做局部验证和发布。用发布回执中的同一条完整引用联合采用。核对预览后再执行，回退也同时指定两处原引用。新增文件需要额外的 `--add`。
+只修改 `internal/selection/compat` 的手写输入，先做局部验证和发布。用发布回执中的同一条完整引用联合采用。核对预览后再执行，回退也同时指定两处原引用。新增文件需要额外的 `--add`。
 
 ```text
 be test --at selection/compat --quick --draft selection/compat
@@ -90,9 +94,20 @@ be adopt selection/compat=REF command/compat=REF
 
 声明和实现分开，替换实现不会改变 Go 中 `Port` 的类型身份。组件选择先比身份、方向和新增需求。[Go 语法适配](../internal/gosyntax/ports.go)读取名字和签名。[语义核对](../internal/emit/semantic.go)在两个固定模块中分别解析类型。[验证计划](../internal/verify/plan.go)核对目标文件、索引和工具条件。验证端口还须满足元契约要求的固定签名。一个普通 Go 导入可能只为共享类型，也可能携带调用关系。把一个决定交给 BE 的理由是有独立的使用方要求、选版或替换需求。解析、错误处理、仓库方法和命令内部控制流仍是普通 Go。
 
-[联合编辑](../internal/model/proposal.go)在同一基线上核对前值，[CLI](../cmd/be/plan.go) 负责收集意图。`evaluate` 把编辑落实为一个候选，读取[固定事实](../internal/verify/facts.go)，执行[架构规则](../internal/policy/architecture.go)与真实验证。最终只有 [Repo.Apply](../internal/store/repo.go) 可以推进选择。预览、个人确认及受管复核共用这条路。外部工具不持有另一个项目状态。
+[联合编辑](../internal/selection/model/proposal.go)在同一基线上核对前值，[CLI](../cmd/be/plan.go) 负责收集意图。`evaluate` 把编辑落实为一个候选，读取[固定事实](../internal/verify/facts.go)，执行[架构规则](../internal/policy/architecture.go)与真实验证。最终只有 [Repo.Apply](../internal/repository/store/repo.go) 可以推进选择。预览、个人确认及受管复核共用这条路。外部工具不持有另一个项目状态。
 
-运行 `be inspect repository/store` 可追踪格式要求。`repository/store.Readable` 通过两层组合端口接到 `selection/model.Readable`，后者在调用私有 `readable` 之前拒绝负数。模型作者要求当前格式可读，引擎根要求未来格式被拒绝。生成文件和断言在 [model](../internal/model/) 中可见。普通 Go 导入继续承载复杂类型、方法和内部调用，`be graph` 可以观察这些依赖。只有列入端口的行为才有显式接口承诺。
+运行 `be inspect repository/store` 可追踪格式要求。`repository/store.Readable` 通过两层组合端口接到 `selection/model.Readable`，后者在调用私有 `readable` 之前拒绝负数。模型作者要求当前格式可读，引擎根要求未来格式被拒绝。生成文件和断言在 [model](../internal/selection/model/) 中可见。普通 Go 导入继续承载复杂类型、方法和内部调用，`be graph` 可以观察这些依赖。只有列入端口的行为才有显式接口承诺。
+
+## 隔离工程的边界
+
+[`be explain`](cli.md#为什么需要重跑) 从验证计划和现有证据推导重跑原因。[`be debug`](cli.md#隔离调试) 从固定视图构造一次可复现的局部输入。两条命令都不提交测试证据。验证仍由 `verification` 在完整工程上执行。
+
+1. `command/entry` 显式读取所选位置的原生草稿，在内存里清掉合法的 BED 标记，用原有选版与展开路径检查接口和连线。它负责新目录、离线 Go 环境、超时及进程输出。受管库不提供调试命令。
+2. `command/bed` 只处理传入的字节。整 Bubble 模式保留该位置的活动生产文件。单函数模式用 Go 名称绑定跟随引用的本包声明和类型方法，保留物理行号，舍去独立的 `init`、其他函数和无关包变量。依赖包初始化或嵌入资源时应使用整包模式。根的架构断言同时约束生产和测试，阻止调试构造器依赖工作树、执行器、存储、传输和命令入口，也阻止调试代码反向进入生成、验证与存储层。解析器和时钟仍按现有规则保守计入能力面。
+3. `emit.Debug` 与正式生成共享[运行契约逻辑](../internal/emit/runtime.go)，用类型一致的桩替换 `need` 和恢复端点，固定观察器的通知改为轨迹事件。只投影所需的类型、常量组、简单的公开失败 `Error` 方法和固定的 `Before` / `After` 判定。不会为解决引用而装入下游业务实现。Go 编译器最终校验隔离工程。它不含使用方测试，也无法验证真实外部响应、包初始化或整个项目的权限。
+4. 普通草稿测试只看去标记后的输入。调试工程按原物理行注入标量读取，运行记录有独立格式，不能被证据回放接受。正式生成路径不注入读取、日志或追踪导入。发布校验读取原稿，拒绝残留标记。
+
+例如在引擎工作库中运行 `be debug --func selection/model.readable --args '[3]' --run`，可单独检查格式判定。它绕开 `Readable` 的运行契约。要确认根持有的 `future_format` 仍然有效，应查看 `be test --force` 的验收结果。
 
 ## 改动路径
 

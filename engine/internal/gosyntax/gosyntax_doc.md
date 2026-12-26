@@ -3,7 +3,7 @@
 # gosyntax
 
 - at: `gosyntax`
-- ref: `gosyntax@7c328677f4bc973e790a77809c157f264647fa3012d9a74fb91ef3c21699e982`
+- ref: `gosyntax@7fcc185bbf7b092345b6510eb8b077e840c47a8001ed5a895dc7aa6aa31818b1`
 - Go package: `gosyntax`
 
 Read Go syntax and verifier calls without version or access decisions.

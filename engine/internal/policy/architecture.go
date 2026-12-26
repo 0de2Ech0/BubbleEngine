@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Every field on which a contract can decide is explicitly versioned.

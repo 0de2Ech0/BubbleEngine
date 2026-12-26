@@ -109,7 +109,7 @@ func command(args []string, out io.Writer) error {
 		}
 	}
 	if q != nil {
-		if err := save(*qualityFile, q.Markdown(v, r, *limit, wanted)); err != nil {
+		if err := save(*qualityFile, legacyNote(q, v, r, *limit, wanted)); err != nil {
 			return err
 		}
 	}

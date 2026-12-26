@@ -29,6 +29,10 @@ Use this reference when implementing a scoped change inside a Bubble without alt
    - `observations` at the top level gives `commandMs` / `executeMs`. `processCpu` accompanies Go driver processes (so it can appear even when only `go build` ran, including a failed build), whereas `packagesMs` / `testsMs` only appear when tests actually ran.
    - **Whole-project build still ran or was reused**; fix compilation/import errors even outside your slot's tests.
    - Remember: `--quick` does **not** prove ancestor or consumer requirements pass.
+5. Diagnose unexpected reruns or contract failures (read-only / disposable):
+   - Use `be explain --draft SLOT` to inspect reuse misses, transitive input deltas, untracked effects, and capability ceiling conflicts without running project code.
+   - In trusted personal projects only, use `be debug --at SLOT.GIVE` (or `--func SLOT.NAME` for a handwritten function) to reproduce calls and three-phase contract traces with typed stubs. Debug traces never write verification evidence.
+   - Draft-only scalar watches use a standalone `//bed:watch name` comment line; clear the marker back to a blank line (preserving line numbers) and retest before publishing.
 
 ### Managed Mode (`be team`)
 
@@ -54,3 +58,4 @@ Direct `be test --draft` and `be publish` are rejected. Instead:
 | `duplicate --at` | Pass at most one `--at` flag per `be test` invocation |
 | `committed` / `pending` after crash | Stop writes, run `be status --files`, then `be recover`; do NOT re-publish blindly |
 | `unreviewed zz_bubble.go` / `unreviewed south_doc.md` | Review byte-level diffs and confirm invariants before touching `reviewed.json` |
+| `remove the draft BED directive before publication` | Replace each standalone `//bed:watch` line with a blank line (preserving line numbers), retest, then publish |

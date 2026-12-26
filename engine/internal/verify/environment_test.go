@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestToolRecheckReadsContentNotMetadata(t *testing.T) {

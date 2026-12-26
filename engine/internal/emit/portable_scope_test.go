@@ -5,8 +5,47 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
+
+func TestMountedModuleSumsStayWithLibrary(t *testing.T) {
+	for _, sum := range []string{"", "old dependency\n"} {
+		db := model.Catalog{}
+		lib := db.Put(model.Bubble{ID: "lib", Go: "lib", Files: map[string][]byte{
+			"go.mod": []byte("module example.org/lib\n"), "go.sum": []byte(sum),
+			"lib.go": []byte("package lib\n"), "testdata/go.sum": []byte("fixture"),
+		}})
+		host := db.Put(model.Bubble{ID: "host", Files: map[string][]byte{
+			"go.mod": []byte("module example.org/host\n"), "go.sum": []byte("host"),
+		}, Targets: []model.Target{{Name: "item", Slot: "part"}}, Slots: []model.Slot{{ID: "part", Ref: lib}}})
+		v, err := Render(db, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"part/go.mod", "part/go.sum"} {
+			if _, exists := v.Files[name]; exists {
+				t.Errorf("mounted %q as %s", sum, name)
+			}
+		}
+		if string(v.Files["go.sum"].Data) != "host" || string(v.Files["part/testdata/go.sum"].Data) != "fixture" {
+			t.Fatal("lost the host checksum file or an ordinary fixture")
+		}
+		alone, err := Render(db, lib)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Old archives must reproduce their exact original file inventory.
+		legacy, err := Projection("go-docs-v2").RenderFor(db, host, Host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, files := range map[string]map[string]File{"go.sum": alone.Files, "part/go.sum": legacy.Files} {
+			if f, ok := files[name]; !ok || string(f.Data) != sum {
+				t.Errorf("%s: missing or changed %q", name, sum)
+			}
+		}
+	}
+}
 
 func TestLogicalTargetsAreIndependentOfThePackingHost(t *testing.T) {
 	db, ref := fixture.NativeMinimal()

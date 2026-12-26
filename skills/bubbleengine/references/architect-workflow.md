@@ -4,11 +4,11 @@ Use this reference when designing Bubbles, setting contracts/architecture rules,
 
 ## 1. Design Around Ownership
 
-- **When to introduce a Bubble**: Only when a responsibility needs independent selection, replacement, or verification. Reuse existing ports, components, or validators—for example, `selection/compat` (`internal/compat`) and `command/compat` (`cmd/be/internal/compat`) independently pin the same immutable `compat` version enforced by the root rule `one_decision` (`paired`), so updates must publish once and jointly adopt both sites (`be adopt selection/compat=REF command/compat=REF`).
+- **When to introduce a Bubble**: Only when a responsibility needs independent selection, replacement, or verification. Reuse existing ports, components, or validators—for example, `selection/compat` (`internal/selection/compat`) and `command/compat` (`cmd/be/internal/compat`) independently pin the same immutable `compat` version enforced by the root rule `one_decision` (`paired`), so updates must publish once and jointly adopt both sites (`be adopt selection/compat=REF command/compat=REF`).
 - **Keep layers clean**:
-  - `repository/store` (`internal/store`): single commit point (`Repo.Apply`), locked metadata reads (`ReadConsistent`), delivery registration (`CommitDelivery`). No protocols, sync, or fork-merging here.
-  - `repository/provenance` (`internal/provenance`): pure deterministic memory logic. No `os`, `store`, or `transfer` (even transitively or in tests).
-  - `repository/transfer` (`internal/transfer`): archive/bundle I/O and size budgets.
+  - `repository/store` (`internal/repository/store`): single commit point (`Repo.Apply`), locked metadata reads (`ReadConsistent`), delivery registration (`CommitDelivery`). No protocols, sync, or fork-merging here.
+  - `repository/provenance` (`internal/repository/provenance`): pure deterministic memory logic. No `os`, `store`, or `transfer` (even transitively or in tests).
+  - `repository/transfer` (`internal/repository/transfer`): archive/bundle I/O and size budgets.
   - `verification/events` (`internal/verify/events`): pure in-memory `go test -json` parser leaf (`no_files`, `no_driver`, `event_tests`, `no_toolchain`).
 - **Choose contracts by risk**:
   - `run`: `before` (zero target calls on reject), `after` (preserves actual value + contract error), `on_failure` (typed declared failures only; bound retries to one layer; business writes do not roll back automatically).
@@ -40,11 +40,18 @@ For Go components packed with logical `targets`:
 - Reorganize layout or wiring with `be plan --move SLOT=DIR`, `be plan --relocate OLD=NEW[:DIR]`, `be plan --target OWNER:NAME=SLOT` / `--untarget`, and `be plan --link OWNER:NEED=GIVE` / `--unlink`.
 - In previews, verify `changes` (`beforeDir`/`afterDir`), `publicChanges`, `sources` (immutable stored bytes per `ref`) vs `files` (projected checkout bytes per path), and capability bounds (`verify.Limit` rechecks realized native files even when child pins stay unchanged). Note that packed Go components still reject multiple active Go package owners in one directory and cross-component `//go:embed` (keep production assets in `assets/` and fixtures in `testdata/`).
 
+### Diagnose a candidate before publishing
+
+- Use `be explain --plan FILE` to locate changed inputs, requirement owners and effect paths. Missing evidence and changed inputs are distinct. A forecast cannot authorize a change.
+- In a personal project, `be debug --at SLOT.GIVE --out NEW_DIR` writes a standalone Go reproduction. Supply `--args` and `--stub` to set concrete inputs. Keep the output private. Use `--run` only on trusted code. Compare the same inputs with `--raw` and inspect `trace.calls` and rule owners. `--func SLOT.NAME` selects a handwritten function and its local declarations.
+- Only `--draft SLOT` reads a work-in-progress watch. Keep `//bed:watch name` on its own statement line. Leave a blank line in its place before publishing. Retest the complete candidate. Neither a trace nor a Clean recommendation replaces verification.
+
 ## 3. Clean Git Root Synchronization
 
 Tracked roots in this repository:
 - `engine/` ↔ `roots/engine-0.6.bubble`
 - `plugins/atlas/` ↔ `roots/atlas.bubble`
+- `plugins/clean/` ↔ `roots/clean.bubble`. Keep the `quality` pin aligned with Atlas and check actual timing samples separately from the view forecast.
 - `plugins/guard/` ↔ `roots/guard.bubble`
 
 Steps:

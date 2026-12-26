@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestPackagedImportsAndAssetsFailClosed(t *testing.T) {

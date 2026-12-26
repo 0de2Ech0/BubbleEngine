@@ -9,7 +9,7 @@ import (
 
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Only dependency.path is a package selector. Parameters used elsewhere

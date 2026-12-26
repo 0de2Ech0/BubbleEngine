@@ -7,7 +7,7 @@ import (
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Needs is a conservative reachability explanation. An ordinary Go import

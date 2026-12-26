@@ -3,10 +3,10 @@
 # entry
 
 - at: `command/entry`
-- ref: `entry@603cf355c801e17bbf38be35dbf43b71c40912565fa6031224eb857e9ed77dad`
+- ref: `entry@6cc4218224a4be31dcb162241ace639515e7fc5be6a9195a74d6c8692bf1287d`
 - Go package: `main`
 
-Expose local project operations through one JSON command line.
+Expose project operations and explicit local diagnostic execution through one JSON command line.
 
 ## Ports
 

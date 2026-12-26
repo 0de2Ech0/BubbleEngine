@@ -6,7 +6,7 @@ import (
 	"path"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func inputName(p *graph.Position) string {

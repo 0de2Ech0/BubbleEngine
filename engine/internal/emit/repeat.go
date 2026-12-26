@@ -13,7 +13,7 @@ import (
 
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // A code denotes an exported, immutable local constant. A wrapped or
