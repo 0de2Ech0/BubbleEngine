@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"runtime"
 	"strings"
 
@@ -41,7 +42,7 @@ func navigate(r *store.Repo, cmd string, args []string) (any, error) {
 		}
 		return locate(v, args[0])
 	}
-	root, err := graph.Expand(r.DB, r.State.Root)
+	root, err := emit.Connected(r.DB, r.State.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +181,20 @@ func changedPositions(old, next policy.Plan) []result {
 		return items
 	}
 	before, after := pins(old), pins(next)
+	// A repeated ref is not an occurrence identity. Pair only unambiguous
+	// disappearances and appearances. Never feed this hint to admission.
+	unique := func(nodes map[string]*graph.Position) map[string]*graph.Position {
+		byRef := map[string]*graph.Position{}
+		for _, p := range nodes {
+			if _, seen := byRef[p.Ref]; seen {
+				byRef[p.Ref] = nil
+			} else {
+				byRef[p.Ref] = p
+			}
+		}
+		return byRef
+	}
+	left, right := unique(before), unique(after)
 	for name := range before {
 		if _, ok := after[name]; !ok {
 			after[name] = nil
@@ -187,6 +202,25 @@ func changedPositions(old, next policy.Plan) []result {
 	}
 	rows := []result{}
 	for _, at := range model.Keys(after) {
+		from, to := before[at], after[at]
+		if from != nil && to == nil && left[from.Ref] != nil {
+			if moved := right[from.Ref]; moved != nil && before[moved.Path] == nil {
+				continue
+			}
+		}
+		if to != nil && from == nil && right[to.Ref] != nil {
+			if prior := left[to.Ref]; prior != nil && after[prior.Path] == nil {
+				from = prior
+			}
+		}
+		if from != nil && to != nil && from.Ref == to.Ref && (from.Dir != to.Dir || from.Path != to.Path) {
+			kind := "moved"
+			if from.Path != to.Path && path.Dir(from.Path) == path.Dir(to.Path) {
+				kind = "renamed"
+			}
+			rows = append(rows, result{"slot": at, "beforeSlot": from.Path, "beforeDir": from.Dir, "afterDir": to.Dir, "before": from.Ref, "after": to.Ref, "kind": kind})
+			continue
+		}
 		if kind := verify.Changed(before[at], after[at]); kind != "" {
 			var prev, next string
 			if p := before[at]; p != nil {

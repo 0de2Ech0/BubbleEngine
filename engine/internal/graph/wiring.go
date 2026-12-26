@@ -17,6 +17,8 @@ type Position struct {
 	Path     string
 	Dir      string
 	Ref      string
+	Packages *Namespace
+	native   []boundary.Port
 	Children map[string]*Position
 	Routes   map[string]Endpoint
 	Hooks    []Hook
@@ -30,6 +32,12 @@ type Endpoint struct {
 // Expand follows containment only. Wiring and the host's call graph have
 // different cycle rules. The same ref may occur more than once in a tree.
 func Expand(db model.Catalog, root string) (*Position, error) {
+	return Assemble(db, root, nil)
+}
+
+// Assemble resolves the declarations in each occurrence's namespace
+// before connecting ports. The stored Bubble is never a working copy.
+func Assemble(db model.Catalog, root string, project func(*Position) ([]boundary.Port, error)) (*Position, error) {
 	// Presence records a verified immutable object for this expansion.
 	// Only an active ancestor forms a cycle. Each use still gets its own
 	// position, routes and wiring checks.
@@ -93,14 +101,38 @@ func Expand(db model.Catalog, root string) (*Position, error) {
 			}
 			p.Children[s.ID] = child
 		}
-		if err := wire(p); err != nil {
-			return nil, err
-		}
 		active[ref] = false
 		return p, nil
 	}
 	rootNode, err := grow(root, ".", ".")
 	if err != nil {
+		return nil, err
+	}
+	var connect func(*Position, *Namespace) error
+	connect = func(p *Position, names *Namespace) error {
+		if len(p.Targets) != 0 {
+			local, err := BindTargets(p, p.Targets)
+			if err != nil {
+				return err
+			}
+			names = local
+		}
+		p.Packages = names
+		if project != nil && len(p.Ports) > 0 {
+			ports, err := project(p)
+			if err != nil {
+				return fmt.Errorf("%s: %w", p.Path, err)
+			}
+			p.native = ports
+		}
+		for _, s := range p.Slots {
+			if err := connect(p.Children[s.ID], names); err != nil {
+				return err
+			}
+		}
+		return wire(p)
+	}
+	if err := connect(rootNode, nil); err != nil {
 		return nil, err
 	}
 	for _, p := range rootNode.Ports {
@@ -130,7 +162,7 @@ func (p *Position) Endpoint(name string) (Endpoint, error) {
 		child = p
 	}
 	if ok && child != nil {
-		for _, port := range child.Ports {
+		for _, port := range child.Interface() {
 			if port.ID == id {
 				port.Sig = gosyntax.Canonical(port.Sig)
 				return Endpoint{child, port}, nil

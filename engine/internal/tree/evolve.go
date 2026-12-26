@@ -1,19 +1,22 @@
 package tree
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/model"
 )
 
-// ReadTree is opt-in. An ordinary "publish north" cannot absorb a pending
-// edit under north/rules merely because both live under one directory.
+// ReadTree is opt-in. An ordinary "publish unit" cannot absorb a pending
+// edit under unit/rules merely because both live under one directory.
 func ReadTree(dir string, view emit.View, at string, db model.Catalog) (Draft, error) {
 	return ReadSelection(dir, view, at, db, true, nil)
 }
@@ -42,20 +45,55 @@ func Freeze(dir string, v emit.View) (string, error) {
 	return model.Digest(model.Encode([]any{hashes, delta.Untracked})), nil
 }
 
+// A missing file has an empty digest, distinct from the digest of zero bytes.
+type fileState struct {
+	hash string
+	same bool
+	err  error
+}
+
+// Check every managed path through Current. On large exports, overlap at
+// most four reads. Keep one result per sorted name so the first refusal
+// and the order of reported changes do not depend on the filesystem.
+func readManaged(dir string, v emit.View, names []string) []fileState {
+	const batch = 32
+	workers := min(4, runtime.GOMAXPROCS(0), (len(names)+batch-1)/batch)
+	results := make([]fileState, len(names))
+	read := func(start int) {
+		for i := start; i < len(names); i += workers {
+			name := names[i]
+			data, hash, err := Current(dir, name)
+			results[i] = fileState{hash, bytes.Equal(data, v.Files[name].Data), err}
+			if err != nil {
+				return
+			}
+		}
+	}
+	var group sync.WaitGroup
+	for start := 1; start < workers; start++ {
+		group.Go(func() { read(start) })
+	}
+	read(0)
+	group.Wait()
+	return results
+}
+
 func compare(dir string, v emit.View, hashes map[string]string) (Delta, error) {
 	d := Delta{[]string{}, []string{}, []string{}, []string{}}
-	for _, name := range model.Keys(v.Files) {
-		_, hash, err := Current(dir, name)
-		if err != nil {
-			return d, err
+	names := model.Keys(v.Files)
+	states := readManaged(dir, v, names)
+	for i, name := range names {
+		s := states[i]
+		if s.err != nil {
+			return d, s.err
 		}
 		if hashes != nil {
-			hashes[name] = hash
+			hashes[name] = s.hash
 		}
 		switch {
-		case hash == "":
+		case s.hash == "":
 			d.Missing = append(d.Missing, name)
-		case hash == Fingerprint(v, name):
+		case s.same:
 		case v.Files[name].Generated:
 			d.Generated = append(d.Generated, name)
 		default:
@@ -127,7 +165,7 @@ func readSelection(dir string, view emit.View, at string, db model.Catalog, desc
 	if err != nil {
 		return Draft{}, err
 	}
-	d, err := ReadDraft(dir, view, at)
+	d, err := readFiles(dir, view, at)
 	if err != nil {
 		return Draft{}, err
 	}
@@ -139,6 +177,13 @@ func readSelection(dir string, view emit.View, at string, db model.Catalog, desc
 		}
 		if hash == "" {
 			return Draft{}, fmt.Errorf("%s: missing new file", file)
+		}
+		if generatedDoc(name, data) {
+			return Draft{}, fmt.Errorf("%s: reserved generated file", file)
+		}
+		data, err = view.StoreFile(p, name, data)
+		if err != nil {
+			return Draft{}, err
 		}
 		d.Asset.Files[name] = data
 		d.Changed = append(d.Changed, file)
@@ -155,6 +200,8 @@ func readSelection(dir string, view emit.View, at string, db model.Catalog, desc
 		}
 	}
 	sort.Strings(d.Changed)
-	d.Ref = db.Put(d.Asset)
+	if _, known := db[p.Ref]; !known || len(d.Changed) > 0 {
+		d.Ref = db.Put(d.Asset)
+	}
 	return d, nil
 }

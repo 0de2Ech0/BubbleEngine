@@ -29,7 +29,7 @@ func proofRepo(t *testing.T) *store.Repo {
 
 func fixtureRepo(t *testing.T, phase string) *store.Repo {
 	t.Helper()
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, err := emit.Render(db, root)
 	if err != nil {
 		t.Fatal(err)
@@ -209,6 +209,58 @@ func TestArchiveBudgetsIncludeHistoricalRecords(t *testing.T) {
 	}
 }
 
+func TestArchiveWithoutPositionDocs(t *testing.T) {
+	r := proofRepo(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "archive")
+	if _, err := Backup(r, file, "test"); err != nil {
+		t.Fatal(err)
+	}
+	var a archive
+	if err := unpack(transferRead(t, file), archiveKind, &a); err != nil {
+		t.Fatal(err)
+	}
+	if a.Manifest.Projection != emit.Current {
+		t.Fatal("new archive has no export projection")
+	}
+	a.Manifest.Projection = ""
+	early := pack(archiveKind, a)
+	transferWrite(t, file, early)
+	if report, err := InspectArchive(file, model.Digest(early)); err != nil || report.Projection != emit.AdjacentDocs {
+		t.Fatal("unmarked archive with adjacent docs", report.Projection, err)
+	}
+	// Reconstruct the pre-document exporter independently of the reader.
+	for _, item := range a.Manifest.Export {
+		if item.Class == "generated" && strings.HasSuffix(item.Path, "_doc.md") {
+			delete(a.Files, item.Path)
+		}
+	}
+	for _, list := range []*[]provenance.FileRecord{&a.Manifest.Export, &a.Manifest.Files} {
+		var kept []provenance.FileRecord
+		for _, entry := range *list {
+			if !strings.HasSuffix(entry.Path, "_doc.md") {
+				kept = append(kept, entry)
+			}
+		}
+		*list = kept
+	}
+	old := pack(archiveKind, a)
+	transferWrite(t, file, old)
+	dst := filepath.Join(dir, "restored")
+	if report, err := Restore(file, dst, model.Digest(old), "", ""); err != nil || report.Projection != emit.NativeOnly {
+		t.Fatal(report.Projection, err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "shop_doc.md")); !os.IsNotExist(err) {
+		t.Fatal("restore added a file absent from the archive", err)
+	}
+	a.Manifest.Export = a.Manifest.Export[1:]
+	bad := pack(archiveKind, a)
+	transferWrite(t, file, bad)
+	if _, err := InspectArchive(file, model.Digest(bad)); err == nil || !strings.Contains(err.Error(), "manifest") {
+		t.Fatal("accepted incomplete old export", err)
+	}
+}
+
 func TestArchiveRefusesBusyPendingCorruptionAndChanges(t *testing.T) {
 	r := proofRepo(t)
 	stop, err := store.LockWriter(metadata(r, "writer"))
@@ -276,6 +328,17 @@ func TestArchiveRejectsInconsistentManifestEvenWithNewChecksum(t *testing.T) {
 		{"format mismatch", "archive source or format mismatch", func(a *archive) { a.State.Format = 1000 }},
 		{"future repository format", "unsupported repository format 1000", func(a *archive) { a.State.Format, a.Manifest.Format = 1000, 1000 }},
 		{"malformed claim", "archive manifest does not match data", func(a *archive) { a.Manifest.Files[0].SHA256 = "bad" }},
+		{"unsupported export", "rebuild source export: unsupported export projection", func(a *archive) { a.Manifest.Projection = "go-future" }},
+		{"false legacy export", "archive manifest does not match data", func(a *archive) { a.Manifest.Projection = emit.NativeOnly }},
+		{"incomplete unmarked export", "archive manifest does not match data", func(a *archive) {
+			a.Manifest.Projection = ""
+			for i, f := range a.Manifest.Export {
+				if f.Class == "generated" && strings.HasSuffix(f.Path, "_doc.md") {
+					a.Manifest.Export = slices.Delete(a.Manifest.Export, i, i+1)
+					return
+				}
+			}
+		}},
 		{"lost selected bytes", "archive manifest does not match data", func(a *archive) { delete(a.Files, "go.mod") }},
 		{"path budget", "unsafe or overlong portable path", func(a *archive) { a.Files[strings.Repeat("x", 2000)] = nil }},
 		{"segment budget", "path segment too long", func(a *archive) { a.Files[strings.Repeat("x", 241)] = nil }},

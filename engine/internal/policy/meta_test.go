@@ -22,7 +22,7 @@ func Verify(n,got,want int)(bool,error){
 }
 
 func TestCheckerIsAReadableFixedDependency(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	ck := db.Put(verifier())
 	b := db[root]
 	b.Bindings = []model.Binding{{ID: "policy", Timing: "test", Target: "north.Quote", Input: 1, Want: 1, Check: ck}}
@@ -40,12 +40,12 @@ func TestCheckerIsAReadableFixedDependency(t *testing.T) {
 }
 
 func TestMetaBoundary(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	for _, tc := range []struct {
 		why    string
 		change func(*model.Bubble)
 	}{
-		{"signature", func(c *model.Bubble) { c.Ports[0].Sig = fixture.Cents }},
+		{"signature", func(c *model.Bubble) { c.Ports[0].Sig = fixture.IntFunc }},
 		{"example", func(c *model.Bubble) { c.Examples = c.Examples[:1] }},
 		{"recursive", func(c *model.Bubble) { c.Bindings = []model.Binding{{Target: "self.Verify", Check: "second"}} }},
 		{"capability", func(c *model.Bubble) {
@@ -72,7 +72,7 @@ func TestCheckerReadsOnlyOneGrantedInput(t *testing.T) {
 		{"policy.txt", `go Verify(n,got,want)`, "concurrency"},
 		{"policy.txt", `_,_=again(n,got,want)`, "re-entry"},
 	} {
-		db, root := fixture.NativeShop()
+		db, root := fixture.NativeMinimal()
 		c := verifier()
 		c.Read = "policy.txt"
 		c.Files[c.Read] = []byte("allow")

@@ -156,7 +156,7 @@ func (u *universe) policies(p *graph.Position) error {
 			return fmt.Errorf("%s/%s on %s: expected Observe(int, string, string) with no results at %s", h.Owner.Path, h.ID, h.Target, h.ProbeAt.Ref)
 		}
 	}
-	for _, port := range p.Ports {
+	for _, port := range p.Interface() {
 		if len(port.Failures) > 0 {
 			sig, err := (&goFile{}).signature(port)
 			if err != nil || len(sig.out) == 0 || sig.out[len(sig.out)-1] != "error" {
@@ -173,7 +173,7 @@ func (u *universe) policies(p *graph.Position) error {
 				}
 			}
 			if h.Recovery.At != nil {
-				if err := u.same(h.Label(p, port.ID), port, h.Recovery.Port); err != nil {
+				if err := u.same(h.Label(p, port.ID), port, h.Recovery.Port, h.Recovery.At); err != nil {
 					return err
 				}
 			}
@@ -208,7 +208,7 @@ func (u *universe) localEffect(p *graph.Position) (string, string) {
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		src := p.Files[name]
+		src := u.view.Files[path.Join(p.Dir, name)].Data
 		active, err := u.view.Target.ActiveSource(name, src)
 		if err != nil {
 			return "unknown", err.Error()
@@ -300,7 +300,10 @@ func TestEffect(v View, p *graph.Position, file File) (string, string) {
 	if p.Go == "" {
 		return "unknown", "test without native package"
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), file.Name, file.Data, 0)
+	// Most test suites already exceed the modeled imports. Their full
+	// bodies are checked by Render and by obligation enumeration. Only
+	// resolve local objects here when they could establish a positive proof.
+	f, err := parser.ParseFile(token.NewFileSet(), file.Name, file.Data, parser.ImportsOnly|parser.SkipObjectResolution)
 	if err != nil || f.Name.Name != p.Go {
 		return "unknown", "external or invalid test package"
 	}
@@ -311,6 +314,10 @@ func TestEffect(v View, p *graph.Position, file File) (string, string) {
 			return "unknown", "unmodeled test import " + dep
 		}
 		imports[dep] = dep
+	}
+	f, err = parser.ParseFile(token.NewFileSet(), file.Name, file.Data, 0)
+	if err != nil {
+		return "unknown", "external or invalid test package"
 	}
 	u := universe{view: v}
 	pkg, err := u.Import(path.Join(v.Module, p.Dir))

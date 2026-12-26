@@ -195,7 +195,11 @@ func evaluate(r *store.Repo, old emit.View, c change) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := emit.CheckTransition(old, next, c.selected); err != nil {
+	var edits []model.Edit
+	if c.request != nil {
+		edits = c.request.Edits
+	}
+	if err := emit.CheckTransition(old, next, c.selected, edits...); err != nil {
 		return nil, err
 	}
 	dest := next
@@ -208,9 +212,7 @@ func evaluate(r *store.Repo, old emit.View, c change) (any, error) {
 	}
 	data := result{"base": r.State.Root, "candidate": c.trial, "root": r.State.Root, "selections": c.selected,
 		"ref": first, "scope": scope, "preview": c.preview}
-	var edits []model.Edit
 	if c.request != nil {
-		edits = c.request.Edits
 		data["digest"] = c.digest()
 		data["proposal"] = c.request
 	}

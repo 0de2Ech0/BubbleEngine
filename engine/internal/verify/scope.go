@@ -7,6 +7,7 @@ import (
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/graph"
 	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/policy"
 )
 
 // A fixed helper is selected as a whole, including a composite verifier's
@@ -21,15 +22,21 @@ func scopeOwner(owner string) string {
 
 func testScope(view emit.View, idx Index, o Options) (func(*Unit) bool, error) {
 	if !o.Quick {
-		var targets []string
 		for _, at := range o.Scope {
-			list, err := Targets(view, at)
-			if err != nil {
+			if _, err := view.Root.Find(at); err != nil {
 				return nil, err
 			}
-			targets = append(targets, list...)
 		}
-		return func(u *Unit) bool { return matches(u.Dir, targets) }, nil
+		// A directory can belong to different positions on different targets.
+		// Select each indexed package once, by its active owner.
+		return func(u *Unit) bool {
+			for _, at := range o.Scope {
+				if policy.Within(at, u.Owner) {
+					return true
+				}
+			}
+			return strings.HasPrefix(u.Owner, "@")
+		}, nil
 	}
 	if len(o.Scope) != 1 || o.Scope[0] == "." {
 		return nil, fmt.Errorf("--quick requires --at with a non-root position")
@@ -82,28 +89,51 @@ func testScope(view emit.View, idx Index, o Options) (func(*Unit) bool, error) {
 	return func(u *Unit) bool { return selected[scopeOwner(u.Owner)] }, nil
 }
 
+// Targets projects a single scope to Go arguments for callers without an
+// index. Prepare already knows the active owner of every package.
 func Targets(view emit.View, at string) ([]string, error) {
 	node, err := view.Root.Find(at)
 	if err != nil {
 		return nil, err
 	}
-	target := "./..."
-	if node.Dir == "." && node.Go != "" && at != "." {
-		target = "."
-	} else if node.Dir != "." {
-		target = "./" + node.Dir
-		if node.Go == "" {
-			target += "/..."
-		}
+	if at == "." {
+		return []string{"./..."}, nil
 	}
-	args := []string{target}
-	if target != "./..." {
-		for _, ref := range model.Keys(view.Probes) {
-			args = append(args, "./"+view.Probes[ref].Dir)
+	// Include generated forwards and test-only packages. A declaration
+	// alone does not imply that the position contributes Go files here.
+	active := map[string]bool{}
+	for _, name := range model.Keys(view.Files) {
+		file := view.Files[name]
+		if !strings.HasSuffix(name, ".go") || active[file.Owner] || !policy.Within(at, file.Owner) {
+			continue
 		}
-		for _, ref := range model.Keys(view.Checkers) {
-			args = append(args, "./"+view.Checkers[ref].Dir+"/...")
+		ok, err := view.Target.ActiveSource(name, file.Data)
+		if err != nil {
+			return nil, err
 		}
+		active[file.Owner] = ok
+	}
+	var args []string
+	_ = node.Walk(func(p *graph.Position) error {
+		if !active[p.Path] {
+			return nil
+		}
+		name := "."
+		if p.Dir != "." {
+			name = "./" + p.Dir
+		}
+		args = append(args, name)
+		return nil
+	})
+	if len(args) == 0 {
+		return nil, fmt.Errorf("no verifiable Go package in [%s]", at)
+	}
+	// Ordinary scoped checks still include all fixed helpers.
+	for _, ref := range model.Keys(view.Probes) {
+		args = append(args, "./"+view.Probes[ref].Dir)
+	}
+	for _, ref := range model.Keys(view.Checkers) {
+		args = append(args, "./"+view.Checkers[ref].Dir+"/...")
 	}
 	return args, nil
 }

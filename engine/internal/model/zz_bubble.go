@@ -7,7 +7,7 @@ import dep1 "fmt"
 
 func Readable(input int) (bool, error) {
 	if input < 0 {
-		return false, dep1.Errorf("model.Readable [model/valid_format minimum/1] minimum %d, got %d", 0, input)
+		return false, dep1.Errorf("selection/model.Readable [selection/model/valid_format minimum/1] minimum %d, got %d", 0, input)
 	}
 	value, err := readable(input)
 	if err != nil {

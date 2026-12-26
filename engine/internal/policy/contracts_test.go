@@ -11,7 +11,7 @@ import (
 )
 
 func TestOwnerSurvivesImplementationChange(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	b.Bindings = []model.Binding{{ID: "north_case", Target: "north.Quote", Timing: "test", Check: "equal/1", Input: 6, Want: 6}}
 	fee := db[b.Slots[0].Ref]
@@ -34,7 +34,7 @@ func TestOwnerSurvivesImplementationChange(t *testing.T) {
 }
 
 func TestUnsupportedChecksFailClosed(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	for _, tc := range []struct{ target, when, phase, check, why string }{
 		{"north.Quote", "build", "before", "minimum/1", "timing"},
 		{"north.Quote", "run", "after", "equal/9", "unsupported"},
@@ -53,7 +53,7 @@ func TestUnsupportedChecksFailClosed(t *testing.T) {
 }
 
 func TestRuntimeRuleCannotDisappearBehindPublicImplementation(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	rate := db[b.Slots[1].Ref]
 	b.Slots = slices.Clone(b.Slots)
@@ -67,7 +67,7 @@ func TestRuntimeRuleCannotDisappearBehindPublicImplementation(t *testing.T) {
 }
 
 func TestMeaninglessRuntimeParametersAreRejected(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	for _, rule := range []model.Binding{
 		{ID: "ignored", Target: "north.Quote", Timing: "run", Phase: "before", Check: "minimum/1", Input: 30},
 		{ID: "ignored", Target: "north.Quote", Timing: "run", Phase: "on_failure", Check: "cause/1", Want: 20},

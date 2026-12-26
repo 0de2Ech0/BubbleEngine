@@ -6,26 +6,26 @@ import dep1 "testing"
 func TestBEExternal_future_format(t *dep1.T) {
 	got, err := Readable(3)
 	if err != nil {
-		t.Fatalf("model.Readable [./future_format equal/1] call failed: %v", err)
+		t.Fatalf("selection/model.Readable [./future_format equal/1] call failed: %v", err)
 	}
 	value := 0
 	if got {
 		value = 1
 	}
 	if value != 0 {
-		t.Fatalf("model.Readable [./future_format equal/1] expected %d, got %d", 0, value)
+		t.Fatalf("selection/model.Readable [./future_format equal/1] expected %d, got %d", 0, value)
 	}
 }
 func TestBEInternal_current(t *dep1.T) {
 	got, err := Readable(2)
 	if err != nil {
-		t.Fatalf("model.Readable [model/current equal/1] call failed: %v", err)
+		t.Fatalf("selection/model.Readable [selection/model/current equal/1] call failed: %v", err)
 	}
 	value := 0
 	if got {
 		value = 1
 	}
 	if value != 1 {
-		t.Fatalf("model.Readable [model/current equal/1] expected %d, got %d", 1, value)
+		t.Fatalf("selection/model.Readable [selection/model/current equal/1] expected %d, got %d", 1, value)
 	}
 }

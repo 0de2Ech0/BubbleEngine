@@ -102,24 +102,33 @@ func (t Target) ActiveSource(name string, data []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	for _, part := range strings.Split(name, "/") {
+	for part := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_") || part == "testdata" {
 			return false, fmt.Errorf("%s: inactive Go source is unsupported", name)
 		}
+	}
+	// Only a filename suffix or a leading constraint can select a Go
+	// source by target. Defer to go/build for every conditional name,
+	// nontrivial header or possible reader error.
+	base := path.Base(name)
+	if stem, goFile := strings.CutSuffix(base, ".go"); goFile &&
+		!strings.Contains(strings.TrimSuffix(stem, "_test"), "_") &&
+		bytes.HasPrefix(data, []byte("package ")) && bytes.IndexByte(data, 0) == -1 {
+		return true, nil
 	}
 	ctx := build.Context{
 		GOOS: goos, GOARCH: arch, Compiler: "gc",
 		OpenFile: func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil },
 	}
-	return ctx.MatchFile(path.Dir(name), path.Base(name))
+	return ctx.MatchFile(path.Dir(name), base)
 }
 
 // ParseSource describes the supported source subset. A successful parse is
 // not a sandbox. Building or testing requires a trusted local project.
 func ParseSource(name string, data []byte) (*ast.File, error) {
-	return parseSource(token.NewFileSet(), name, data)
+	return parseSource(token.NewFileSet(), name, data, nil, false)
 }
-func parseSource(set *token.FileSet, name string, data []byte) (*ast.File, error) {
+func parseSource(set *token.FileSet, name string, data []byte, docs *docLayout, packed bool) (*ast.File, error) {
 	f, err := parser.ParseFile(set, name, data, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
 		return nil, err
@@ -129,11 +138,23 @@ func parseSource(set *token.FileSet, name string, data []byte) (*ast.File, error
 		if value == "C" {
 			return nil, fmt.Errorf("%s: cgo is unsupported", name)
 		}
+		if !packed && strings.HasPrefix(value, logical) {
+			return nil, fmt.Errorf("%s: unbound logical import %q", name, value)
+		}
 	}
 	for _, group := range f.Comments {
 		for _, comment := range group.List {
 			c := comment.Text
-			if strings.HasPrefix(c, "//go:") && !strings.HasPrefix(c, "//go:embed ") ||
+			// Test and platform-specific sources share the exported files.
+			if args, ok := strings.CutPrefix(c, "//go:embed "); ok {
+				if docs != nil && docs.projection == Current {
+					if err := docs.collect(name, args); err != nil {
+						return nil, err
+					}
+				}
+				continue
+			}
+			if strings.HasPrefix(c, "//go:") ||
 				strings.HasPrefix(c, "// +build") || strings.HasPrefix(c, "//+build") {
 				return nil, fmt.Errorf("%s: unsupported directive %s", name, c)
 			}

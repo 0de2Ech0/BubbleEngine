@@ -1,0 +1,24 @@
+package main
+
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+)
+
+//go:embed *.md
+var title string
+
+//go:embed *.md all:inner
+var files embed.FS
+
+func main() {
+	fmt.Println(title)
+	err := fs.WalkDir(files, ".", func(name string, _ fs.DirEntry, err error) error {
+		fmt.Println(name)
+		return err
+	})
+	if err != nil {
+		panic(err)
+	}
+}

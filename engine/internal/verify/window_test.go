@@ -9,10 +9,14 @@ import (
 	"example.org/bubbleengine/internal/model"
 )
 
+func TestMovingRetainsOneExactReturnPath(t *testing.T) {
+	checkMovedEvidence(t, true)
+}
+
 // A followed by B, then a return to A. The prior streams are still parsed
 // and checked. No failed or forced recheck can fall back to a different key.
 func TestTwoSuccessfulVersions(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	render := func(val string) emit.View {
 		b := db[root]
 		rate := db[b.Slots[1].Ref]

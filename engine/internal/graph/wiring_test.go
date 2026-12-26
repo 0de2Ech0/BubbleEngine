@@ -9,7 +9,7 @@ import (
 )
 
 func TestBadLinksFailAtTheEndpoint(t *testing.T) {
-	db, b := fixture.Shop()
+	db, b := fixture.Minimal()
 	if _, err := Expand(db, db.Put(b)); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestBadLinksFailAtTheEndpoint(t *testing.T) {
 }
 
 func TestRateResolvesPerOccurrence(t *testing.T) {
-	db, b := fixture.Shop()
+	db, b := fixture.Minimal()
 	b.Slots = append(b.Slots, model.Slot{ID: "south", Ref: b.Slots[0].Ref}, model.Slot{ID: "alt", Ref: b.Slots[1].Ref})
 	b.Links = append(b.Links, model.Link{Need: "south.Rate", Give: "alt.Charge"})
 	root, err := Expand(db, db.Put(b))

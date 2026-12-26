@@ -2,4 +2,6 @@
 
 Supply shared examples to tests, never to application code.
 
-- `NativeShop` · `func() (model.Catalog, string)`
+- `IntFunc` · signature shared by the integer ports, `func(int) (int, error)`
+- `Minimal` · `func() (model.Catalog, model.Bubble)`
+- `NativeMinimal` · `func() (model.Catalog, string)`

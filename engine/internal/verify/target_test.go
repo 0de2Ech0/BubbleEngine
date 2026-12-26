@@ -11,7 +11,7 @@ import (
 )
 
 func TestTargetFollowsFilesDeclarationsTestsAndExecution(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	shop := db[root]
 	price := db[shop.Slots[1].Ref]
 	price.Files = map[string][]byte{

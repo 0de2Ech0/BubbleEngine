@@ -7,7 +7,7 @@ import (
 )
 
 func TestPublishAgainAsOneBatch(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, err := emit.Render(db, root)
 	if err != nil {
 		t.Fatal(err)

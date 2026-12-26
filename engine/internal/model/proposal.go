@@ -7,6 +7,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"example.org/bubbleengine/internal/boundary"
 )
 
 // Proposals describe exact resource edits, never program names or a grant.
@@ -21,14 +23,16 @@ type Proposal struct {
 }
 
 type Edit struct {
-	At      string          `json:"at"`
-	From    string          `json:"from"`
-	Select  string          `json:"select,omitempty"`
-	Replace bool            `json:"replace,omitempty"`
-	Slot    *Delta[Slot]    `json:"slot,omitempty"`
-	Binding *Delta[Binding] `json:"binding,omitempty"`
-	Link    *Delta[Link]    `json:"link,omitempty"`
-	File    *FileEdit       `json:"file,omitempty"`
+	At        string                `json:"at"`
+	From      string                `json:"from"`
+	Select    string                `json:"select,omitempty"`
+	Replace   bool                  `json:"replace,omitempty"`
+	Slot      *Delta[Slot]          `json:"slot,omitempty"`
+	Binding   *Delta[Binding]       `json:"binding,omitempty"`
+	Link      *Delta[Link]          `json:"link,omitempty"`
+	File      *FileEdit             `json:"file,omitempty"`
+	Target    *Delta[Target]        `json:"target,omitempty"`
+	PortPaths *Delta[boundary.Port] `json:"portPaths,omitempty"`
 }
 type Delta[T any] struct {
 	Before *T `json:"before,omitempty"`
@@ -127,7 +131,7 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 	touched := map[string]string{}
 	claims := map[[3]string]bool{}
 	exclusive := map[string]int{}
-	root := p.Base
+	edited := map[string]Bubble{}
 	for i, e := range p.Edits {
 		if p.Scope != "." && e.At != p.Scope && !strings.HasPrefix(e.At, p.Scope+"/") {
 			return "", nil, fmt.Errorf("edit %d: %s outside scope %s", i, e.At, p.Scope)
@@ -139,13 +143,12 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 		if prior != e.From {
 			return "", nil, fmt.Errorf("%s: previous version changed", e.At)
 		}
-		ref, err := db.At(root, e.At)
-		if err != nil {
-			return "", nil, fmt.Errorf("overlapping edit at %s", e.At)
+		b, ok := edited[e.At]
+		if !ok {
+			b = db[prior]
 		}
-		b := db[ref]
 		actions := 0
-		for _, chosen := range []bool{e.Select != "", e.Slot != nil, e.Binding != nil, e.Link != nil, e.File != nil} {
+		for _, chosen := range []bool{e.Select != "", e.Slot != nil, e.Binding != nil, e.Link != nil, e.File != nil, e.Target != nil, e.PortPaths != nil} {
 			if chosen {
 				actions++
 			}
@@ -160,7 +163,7 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 			if prior == e.Select {
 				return "", nil, fmt.Errorf("%s: no selection change", e.At)
 			}
-			root, err = db.selectAt(root, e.At, e.Select, e.Replace)
+			err = db.checkChoice(p.Base, e.At, e.Select, e.Replace)
 			exclusive[e.At] = i
 		case e.Slot != nil:
 			kind = "slot"
@@ -168,7 +171,22 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 				return "", nil, fmt.Errorf("use select to replace a fixed version")
 			}
 			key, err = e.Slot.change(&b.Slots, func(s Slot) string { return s.ID })
-			exclusive[path.Join(e.At, key)] = i
+			// Directory-only edits preserve the selected child and its
+			// authority. Its own directory edits may travel in this batch.
+			if a, b := e.Slot.Before, e.Slot.After; a == nil || b == nil || a.Open != b.Open {
+				exclusive[path.Join(e.At, key)] = i
+			}
+		case e.Target != nil:
+			kind = "target"
+			key, err = e.Target.change(&b.Targets, func(t Target) string { return t.Name })
+		case e.PortPaths != nil:
+			// A packing proposal may change the spelling of package names
+			// only. The adapter must verify identical resolved declarations.
+			kind = "portPaths"
+			if e.PortPaths.Before == nil || e.PortPaths.After == nil {
+				return "", nil, fmt.Errorf("%s: portPaths requires an existing declaration", e.At)
+			}
+			key, err = e.PortPaths.change(&b.Ports, func(port boundary.Port) string { return port.ID })
 		case e.Binding != nil:
 			kind = "binding"
 			key, err = e.Binding.change(&b.Bindings, func(s Binding) string { return s.ID })
@@ -188,12 +206,9 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 		}
 		claims[id] = true
 		if e.Select == "" {
-			root, err = db.Select(root, e.At, db.Put(b))
-			if err != nil {
-				return "", nil, err
-			}
+			edited[e.At] = b
 		}
-		touched[e.At] = ""
+		touched[e.At] = e.Select
 	}
 	for _, cut := range Keys(exclusive) {
 		for i, e := range p.Edits {
@@ -202,12 +217,9 @@ func (db Catalog) Compose(p Proposal) (string, map[string]string, error) {
 			}
 		}
 	}
-	for _, at := range Keys(touched) {
-		ref, err := db.At(root, at)
-		if err != nil {
-			return "", nil, fmt.Errorf("overlapping change at %s", at)
-		}
-		touched[at] = ref
+	root, err := db.rebuild(p.Base, edited, touched)
+	if err != nil {
+		return "", nil, err
 	}
 	if root == p.Base {
 		return "", nil, fmt.Errorf("empty result")

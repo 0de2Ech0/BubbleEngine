@@ -1,0 +1,26 @@
+package carrier
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestTargetCalls(t *testing.T) {
+	for _, tc := range []struct {
+		region, grams, count, value int
+		rule                        string
+	}{
+		{0, 0, 0, 0, "/weight "},
+		{10, 300, 1, -5, "/nonnegative "},
+		{4, 300, 2, -4, "/nonnegative "},
+		{1, 300, 2, 17, ""},
+		{6, 300, 1, 7, "route"},
+	} {
+		calls = 0
+		v, err := Rate(tc.region, tc.grams)
+		if calls != tc.count || v != tc.value || (tc.rule == "") != (err == nil) ||
+			(err != nil && !strings.Contains(err.Error(), tc.rule)) {
+			t.Fatalf("north.Rate %+v got %d calls, %d, %v", tc, calls, v, err)
+		}
+	}
+}

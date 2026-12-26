@@ -157,6 +157,16 @@ func ScanFiles(dir string) (map[string][]byte, error) {
 // ReadDraft collects a single occurrence. Changes to an unrelated position
 // cannot leak into that publication, even when the two refs are equal.
 func ReadDraft(dir string, view emit.View, at string) (Draft, error) {
+	d, err := readFiles(dir, view, at)
+	if err == nil && len(d.Changed) > 0 {
+		d.Ref = model.Reference(d.Asset)
+	}
+	return d, err
+}
+
+// Reuse the verified selection when every native input matches. A tree
+// draft will hash any edited owner once, after adding files and child pins.
+func readFiles(dir string, view emit.View, at string) (Draft, error) {
 	p, err := view.Root.Find(at)
 	if err != nil {
 		return Draft{}, err
@@ -183,13 +193,19 @@ func ReadDraft(dir string, view emit.View, at string) (Draft, error) {
 			if file.Generated {
 				return Draft{}, fmt.Errorf("%s: generated file was edited", name)
 			}
+			data, err = view.StoreFile(p, file.Name, data)
+			if err != nil {
+				return Draft{}, err
+			}
 			edits = append(edits, name)
+		} else if !file.Generated {
+			data = p.Files[file.Name]
 		}
 		if !file.Generated {
 			b.Files[file.Name] = data
 		}
 	}
-	return Draft{b, model.Reference(b), edits}, nil
+	return Draft{b, p.Ref, edits}, nil
 }
 
 func Fingerprint(v emit.View, name string) string {

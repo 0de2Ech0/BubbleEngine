@@ -4,11 +4,11 @@
 
 ## 如果你在做双区运费练习
 
-请以完整源码根目录里的 `docs/试用.md` 为任务单。程序在练习目录，工程在它的 `shop` 子目录。进入工程后用 `../be`，Windows 也可用 `../be.exe`。`sample` 是初始化的输入，`shop` 是工作目录。重复练习另建新目录，避免混入上次的文件。
+在完整源码仓库中按 `docs/快速上手.md` 构建程序。进入新建的空工程目录，运行 `be init <仓库根目录>/examples/projects/shipping/bubble.json`。请把 `<仓库根目录>` 换成实际路径。清单引用同目录下的源码，练习用的独立要求见 `examples/projects/shipping/free.json`。
 
 ## 如果你只有导出的引擎源码
 
-按[构建说明](../README.md)生成程序。把它放到一个新目录，在该处运行 `./be --human example sample`，查看 `sample/bubble.json` 与引用的手写源码。`sample/free.json` 是一份独立的示例要求。可从 `./be help` 查询初始化、查阅和交付命令。
+按[构建说明](../README.md)生成程序，用 `be help` 查阅命令。双区运费练习还需要完整仓库中的 `examples/projects/shipping/`。
 
 ## 查阅入口
 

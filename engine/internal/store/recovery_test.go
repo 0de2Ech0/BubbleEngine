@@ -19,7 +19,7 @@ var interruption = errors.New("test writer interrupted")
 func interrupted(t *testing.T, stage string) (string, *Repo, emit.View) {
 	t.Helper()
 	dir := t.TempDir()
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, err := emit.Render(db, root)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestRecoveryChecksIndependentPublicationObject(t *testing.T) {
 func TestWriterProcessDeath(t *testing.T) {
 	const key = "BUBBLE_TEST_CHECKOUT_CHILD"
 	if phase := os.Getenv(key); phase != "" {
-		db, root := fixture.NativeShop()
+		db, root := fixture.NativeMinimal()
 		v, err := emit.Render(db, root)
 		if err != nil {
 			t.Fatal(err)
@@ -242,7 +242,7 @@ func TestWriterProcessDeath(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			db, root := fixture.NativeShop()
+			db, root := fixture.NativeMinimal()
 			v, err := emit.Render(db, root)
 			if err != nil {
 				t.Fatal(err)

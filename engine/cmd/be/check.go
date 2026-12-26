@@ -119,7 +119,7 @@ func testCommand(r *store.Repo, old emit.View, args []string) (any, error) {
 		case (arg == "--add" || arg == "--from") && len(rest) > 0:
 			options = append(options, arg, rest[0])
 			rest = rest[1:]
-		case arg == "--tree":
+		case arg == "--tree" || arg == "--portable":
 			options = append(options, arg)
 		default:
 			return nil, fmt.Errorf("test: unexpected option %q", arg)

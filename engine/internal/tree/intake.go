@@ -19,12 +19,18 @@ import (
 )
 
 type Intake struct {
-	Root     string            `json:"root"`
-	Module   string            `json:"module"`
-	Packages []Package         `json:"packages"`
-	Files    map[string]string `json:"files"`
-	Excluded []string          `json:"excluded"`
-	Digest   string            `json:"digest,omitempty"`
+	Root      string                   `json:"root"`
+	Module    string                   `json:"module"`
+	Packages  []Package                `json:"packages"`
+	Files     map[string]string        `json:"files"`
+	Generated map[string]GeneratedFile `json:"generated"`
+	Excluded  []string                 `json:"excluded"`
+	Digest    string                   `json:"digest,omitempty"`
+}
+
+type GeneratedFile struct {
+	Slot   string `json:"slot"`
+	SHA256 string `json:"sha256"`
 }
 
 type Package struct {
@@ -62,6 +68,10 @@ func localArtifact(b []byte) bool {
 	first = bytes.TrimSpace(first)
 	return bytes.HasPrefix(first, []byte("-----BEGIN ")) &&
 		bytes.HasSuffix(first, []byte(" PRIVATE KEY-----"))
+}
+
+func generatedDoc(name string, data []byte) bool {
+	return strings.HasSuffix(name, "_doc.md") && bytes.HasPrefix(data, []byte(emit.DocHeader))
 }
 
 func sourceFiles(dir string) (map[string][]byte, []string, error) {
@@ -113,6 +123,9 @@ func sourceFiles(dir string) (map[string][]byte, []string, error) {
 		if err != nil {
 			return err
 		}
+		if generatedDoc(name, b) {
+			return fmt.Errorf("%s: reserved generated file, use a snapshot to restore identities", name)
+		}
 		if localArtifact(b) {
 			excluded = append(excluded, name)
 			return nil
@@ -147,6 +160,12 @@ func slotID(dir string, used map[string]bool) string {
 // PreviewGo preserves original package boundaries and byte strings. Source
 // imports stay native. Only disclosed functions become stable named ports.
 func PreviewGo(dir, id string, db model.Catalog) (Intake, error) {
+	return PreviewImport(dir, id, db, false)
+}
+
+// A portable intake must still project every input byte back to its
+// original place. Its preview commits to the actual packed versions.
+func PreviewImport(dir, id string, db model.Catalog, portable bool) (Intake, error) {
 	var plan Intake
 	if !model.ValidID(id) {
 		return plan, fmt.Errorf("invalid project id %q", id)
@@ -248,8 +267,34 @@ func PreviewGo(dir, id string, db model.Catalog) (Intake, error) {
 	if err != nil {
 		return plan, err
 	}
-	if len(v.Files) != len(files) {
-		return plan, fmt.Errorf("unexpected generated path during intake")
+	if portable {
+		plan.Root, err = emit.Pack(db, v)
+		if err != nil {
+			return plan, err
+		}
+		v, err = emit.Render(db, plan.Root)
+		if err != nil {
+			return plan, err
+		}
+		for i, p := range plan.Packages {
+			ref, err := db.At(plan.Root, p.Slot)
+			if err != nil {
+				return plan, err
+			}
+			plan.Packages[i].Ref = ref
+			plan.Packages[i].Ports = db[ref].Ports
+		}
+	}
+	plan.Generated = map[string]GeneratedFile{}
+	for _, name := range model.Keys(v.Files) {
+		f := v.Files[name]
+		if _, ok := files[name]; ok {
+			continue
+		}
+		if !f.Generated || !generatedDoc(name, f.Data) {
+			return plan, fmt.Errorf("%s: unexpected generated path during intake", name)
+		}
+		plan.Generated[name] = GeneratedFile{f.Owner, model.Digest(f.Data)}
 	}
 	for _, name := range model.Keys(files) {
 		if Fingerprint(v, name) != plan.Files[name] {
