@@ -32,9 +32,9 @@ func parseDebug(args []string) (debugOptions, error) {
 			return o, fmt.Errorf("duplicate %s", k)
 		}
 		switch k {
-		case "--run", "--raw":
+		case "--run", "--raw", "--bench":
 			flags[k] = "yes"
-		case "--args", "--stub", "--at", "--func", "--out", "--draft", "--timeout":
+		case "--args", "--expect", "--stub", "--at", "--func", "--out", "--draft", "--timeout":
 			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
 				return o, fmt.Errorf("missing %s value", k)
 			}
@@ -88,10 +88,14 @@ func (o *debugOptions) target(f map[string]string) error {
 
 func (o debugOptions) execution(f map[string]string) (debugOptions, error) {
 	o.run, o.out, o.Args = f["--run"] != "", f["--out"], f["--args"]
+	o.Bench, o.Expect = f["--bench"] != "", f["--expect"]
+	if o.Bench && (o.run || o.out == "" || o.Expect == "") || !o.Bench && o.Expect != "" {
+		return o, fmt.Errorf("use --bench with --out and --expect only, without --run")
+	}
 	if !o.run && o.out == "" {
 		return o, fmt.Errorf("debug requires --out NEW_DIR or explicit --run")
 	}
-	if o.run && o.Args == "" {
+	if (o.run || o.Bench) && o.Args == "" {
 		o.Args = "[]"
 	}
 	if s := f["--timeout"]; s != "" {
@@ -155,12 +159,20 @@ func (o debugOptions) describe(selected, root string, j bed.Project, marks []bed
 	if j.Dir != "." {
 		pkg = "./" + j.Dir
 	}
-	return result{
+	command := []string{"go", "test", "-count=1", "-run", "^TestBubbleDebug$", "-v", pkg}
+	if o.Bench {
+		command = []string{"go", "test", emit.ModuleMode(emit.View{Files: j.Files}), "-run=^$", "-bench=^BenchmarkBubble$", "-benchmem", pkg}
+	}
+	data := result{
 		"advisory": true, "selected": selected, "root": root, "slot": j.Slot, "ref": j.Ref,
 		"entry": o.Name, "signature": j.Signature, "raw": o.Raw, "function": o.Function, "draft": o.draft,
 		"stubs": j.Stubs, "watches": marks, "files": model.Keys(j.Files),
-		"command": []string{"go", "test", "-count=1", "-run", "^TestBubbleDebug$", "-v", pkg},
+		"command": command,
 	}
+	if o.Bench {
+		data["benchmark"] = true
+	}
+	return data
 }
 
 func (o debugOptions) deliver(r *store.Repo, j bed.Project, data result) error {

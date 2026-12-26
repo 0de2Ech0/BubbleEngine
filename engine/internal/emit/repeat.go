@@ -205,7 +205,7 @@ func (u *universe) localEffect(p *graph.Position) (string, string) {
 	read := ""
 	seen := false
 	for _, name := range model.Keys(p.Files) {
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "vendor/") {
 			continue
 		}
 		src := u.view.Files[path.Join(p.Dir, name)].Data
@@ -272,7 +272,7 @@ func (u *universe) localEffect(p *graph.Position) (string, string) {
 					return "unknown", err.Error()
 				}
 			}
-			if why := u.simpleBody(fn.Body, imports, pkg, &read, nil); why != "" {
+			if why := u.simpleBody(fn.Body, imports, pkg.Path(), &read, nil); why != "" {
 				return "unknown", name + ": " + why
 			}
 			seen = true
@@ -320,8 +320,10 @@ func TestEffect(v View, p *graph.Position, file File) (string, string) {
 		return "unknown", "external or invalid test package"
 	}
 	u := universe{view: v}
-	pkg, err := u.Import(path.Join(v.Module, p.Dir))
-	if err != nil {
+	// Check package presence first. A test that already exceeds the
+	// model need not load its entire dependency graph.
+	pkg := path.Join(v.Module, p.Dir)
+	if _, err := u.activeSources(pkg); err != nil {
 		return "unknown", err.Error()
 	}
 	read := ""
@@ -342,13 +344,18 @@ func TestEffect(v View, p *graph.Position, file File) (string, string) {
 			return "unknown", why
 		}
 	}
+	// Even an empty test requires a resolved package before a positive
+	// classification. Direct calls may already have loaded it.
+	if _, err := u.Import(pkg); err != nil {
+		return "unknown", err.Error()
+	}
 	if read != "" {
 		return "read", read
 	}
 	return "pure", "simple package assertions"
 }
 
-func (u *universe) simpleBody(body *ast.BlockStmt, imports map[string]string, pkg *types.Package, read *string, test *ast.Object) string {
+func (u *universe) simpleBody(body *ast.BlockStmt, imports map[string]string, pkgPath string, read *string, test *ast.Object) string {
 	reason := ""
 	local := func(expr ast.Expr) bool {
 		id, ok := expr.(*ast.Ident)
@@ -401,6 +408,11 @@ func (u *universe) simpleBody(body *ast.BlockStmt, imports map[string]string, pk
 			}
 		case *ast.CallExpr:
 			if id, ok := n.Fun.(*ast.Ident); ok && id.Obj == nil {
+				pkg, err := u.Import(pkgPath)
+				if err != nil {
+					reason = err.Error()
+					return false
+				}
 				decl := pkg.Scope().Lookup(id.Name)
 				_, direct := decl.(*types.Func)
 				if id.Name == "string" && decl == nil || direct && test != nil {

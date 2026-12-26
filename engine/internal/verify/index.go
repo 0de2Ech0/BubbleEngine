@@ -24,6 +24,7 @@ type Unit struct {
 	Imports     []string `json:"imports"`
 	TestImports []string `json:"testImports"`
 	Closure     []string `json:"closure"`
+	External    []string `json:"external,omitempty"`
 	TestFiles   []string `json:"testFiles"`
 	Key         string   `json:"inputs"`
 	live        []string
@@ -31,17 +32,18 @@ type Unit struct {
 }
 
 type Index struct {
-	target    emit.Target
-	active    map[string]bool
-	shared    []string
-	ToolNeeds []Requirement     `json:"toolNeeds,omitempty"`
-	Effects   map[string]Effect `json:"effects,omitempty"`
-	Units     map[string]*Unit  `json:"packages"`
-	Build     string            `json:"build"`
+	target       emit.Target
+	active       map[string]bool
+	shared       []string
+	Dependencies map[string]emit.Dependency `json:"dependencies,omitempty"`
+	ToolNeeds    []Requirement              `json:"toolNeeds,omitempty"`
+	Effects      map[string]Effect          `json:"effects,omitempty"`
+	Units        map[string]*Unit           `json:"packages"`
+	Build        string                     `json:"build"`
 }
 
 func Analyze(v emit.View) (Index, error) {
-	idx := Index{target: v.Target, active: map[string]bool{}, Units: map[string]*Unit{}}
+	idx := Index{target: v.Target, Dependencies: v.Dependencies, active: map[string]bool{}, Units: map[string]*Unit{}}
 	versions := map[string]string{}
 	bindings := map[string][]string{}
 	if v.Root != nil {
@@ -146,6 +148,11 @@ func Analyze(v emit.View) (Index, error) {
 	}
 	idx.Build = model.Digest(model.Encode(build))
 	idx.shared = shared
+	// Aggregate deltas still explain the build. A verified fixed set
+	// allows an individual test to depend only on reachable packages.
+	if !native && v.Dependencies != nil {
+		shared = []string{"fixed vendor", v.Module, v.Language}
+	}
 	context := model.Digest(model.Encode(shared))
 	production := map[string]string{}
 	for id, u := range idx.Units {
@@ -155,6 +162,7 @@ func Analyze(v emit.View) (Index, error) {
 	}
 	for id, u := range idx.Units {
 		seen := map[string]string{}
+		var external map[string]string
 		var follow func(string)
 		follow = func(pkg string) {
 			if _, ok := seen[pkg]; ok {
@@ -165,6 +173,14 @@ func Analyze(v emit.View) (Index, error) {
 				for _, child := range dep.Imports {
 					follow(child)
 				}
+			} else if fixed, ok := idx.Dependencies[pkg]; ok && external[pkg] == "" {
+				if external == nil {
+					external = map[string]string{}
+				}
+				external[pkg] = fixed.Inputs
+				for _, child := range fixed.Imports {
+					follow(child)
+				}
 			}
 		}
 		follow(id)
@@ -172,6 +188,12 @@ func Analyze(v emit.View) (Index, error) {
 			follow(dep)
 		}
 		u.Closure = model.Keys(seen)
+		if external != nil {
+			u.External = model.Keys(external)
+			for dep, digest := range external {
+				seen[dep] = digest
+			}
+		}
 		u.Key = model.Digest(model.Encode([]any{context, id, u.Owner, u.Version, bindings[u.Owner], u.tests, seen}))
 	}
 	if err := idx.effects(v); err != nil {

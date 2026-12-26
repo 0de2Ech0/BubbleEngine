@@ -111,7 +111,7 @@ func Pack(db model.Catalog, v View) (string, error) {
 		m := imports{v.Module, p, names}
 		b.Files = maps.Clone(p.Files)
 		for _, name := range model.Keys(b.Files) {
-			if strings.HasSuffix(name, ".go") {
+			if strings.HasSuffix(name, ".go") && !strings.HasPrefix(name, "vendor/") {
 				data, err := gosyntax.RewriteImports(path.Join(p.Dir, name), p.Files[name], m.stored)
 				if err != nil {
 					return "", err

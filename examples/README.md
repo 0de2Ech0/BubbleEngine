@@ -26,5 +26,7 @@
 | `scripts/exchange.py` | 全量私有归档 vs 三批增量交换、分叉、反向补齐演练 | `python -B -X utf8 examples/scripts/exchange.py ../be-transfer` |
 | `scripts/receive.py` | 多库分别预览、逐项确认与 `--only` 单库重试辅助脚本 | 见[离线归档与增量交换](../docs/命令行与协作手册.md#四离线归档与增量交换) |
 | `scripts/python_rates/` | 跨语言参考实验：仅将 `south.Rate` 替换为 Python 子进程并校验入口闭合与 7 类拒绝（[说明](scripts/python_rates/README.md)） | `python -B -X utf8 examples/scripts/python_rates/run.py ../be-south` |
+| [`scripts/release_batch/`](scripts/release_batch/README.md) | Python、TypeScript、Rust 在同一批量检查端口上的替换、移动、导出和回退 | 先校验依赖归档，再用 `exercise.py` 离线运行 |
+| [`scripts/bench_ab.py`](scripts/bench_ab.py) | 对照选版和单位置实现草稿 | 在[微基准范围](../engine/docs/cli.md#导出原生微基准)内交替实测，结果仅供筛选 |
 
 > `demo.py`、`exchange.py` 与 `python_rates/*.py` 均只写入你指定的仓外新目录；`receive.py --confirm` 会向 `--library` 显式指定的既有目标库写入已确认的增量对象与回执。请仅对可信源码与目标库执行。

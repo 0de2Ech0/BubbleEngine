@@ -46,7 +46,7 @@ func runDebug(r *store.Repo, j bed.Project, timeout time.Duration) (*bed.Report,
 	defer cancel()
 	exe := filepath.Join(dir, "bed.test.exe")
 	pkg := filepath.Join(src, filepath.FromSlash(j.Dir))
-	_, err = debugProcess(ctx, pkg, env.ProcessEnv(), env.Driver, "test", "-c", "-mod=readonly", "-buildvcs=false", "-o", exe, ".")
+	_, err = debugProcess(ctx, pkg, env.ProcessEnv(), env.Driver, "test", "-c", emit.ModuleMode(emit.View{Files: j.Files}), "-buildvcs=false", "-o", exe, ".")
 	if err != nil {
 		return nil, fmt.Errorf("debug build: %w", err)
 	}

@@ -3,7 +3,7 @@
 # bubbleengine
 
 - at: `.`
-- ref: `bubbleengine@f262b3be967adb6c788bd63f84a476d594e7b0b8ba42b3343cad81c08f17e6d3`
+- ref: `bubbleengine@dd420087241ae691377c73c8e848419de00c8376792d3c9f49822d6a66342c52`
 - composite
 
 Local, self-hosted Go development.
@@ -34,14 +34,14 @@ Local, self-hosted Go development.
 - `boundary` in `internal/boundary` → `boundary@5ff9bae97a1dda35bc0fa1cdd068ff27a7b301417277e137d6da8d75cfd9f94e` (open: false)
 - `graph` in `internal/graph` → `graph@9ff85113055a4edbd5153717bbbf68d2f1bc343a5c047afe8c0a367cc4ea4958` (open: false)
 - `policy` in `internal/policy` → `policy@7a9eccbd94d0001df6749dac31d2309bcf9c509e9651c342cff8a3ea15fac3a7` (open: false)
-- `emit` in `internal/emit` → `emit@ea0208d8b688c5c2f32a13ae5fd4b8ea6f74d787d2f61b5ccab8a3683a12538a` (open: false)
-- `tree` in `internal/tree` → `tree@43923a0d3a9f77a07a340077254bfbc1ec9596b5c91be105908af08a17060faf` (open: false)
+- `emit` in `internal/emit` → `emit@e9ddf2bd44db8e503b88f658466f3bab2aa65b6487c08666c9c9460b60cc9ad0` (open: false)
+- `tree` in `internal/tree` → `tree@f6a5185677687aa21e777ea5ab70a14d59361e74de58f4a80607a87e30d256ac` (open: false)
 - `fixture` in `internal/fixture` → `fixture@2509ea40d8085f3b2e187c4907c2acf886263dc000b7b0f824a3824e3ec62195` (open: false)
 - `gosyntax` in `internal/gosyntax` → `gosyntax@7fcc185bbf7b092345b6510eb8b077e840c47a8001ed5a895dc7aa6aa31818b1` (open: false)
 - `selection` in `internal/selection` → `selection@dcc59040d0383a6544a5c4687c9f3902f71514d85946258384b2f7d7e73616d6` (open: false)
-- `command` in `cmd/be` → `command@998ad4031c3e036bd2f5a7930b8be66fcdbc4335684f403d360043137078c99e` (open: false)
+- `command` in `cmd/be` → `command@ce09904b5e262da5e5bf43a42127a62f9c2d5feecc31529285bbfed7a4eeb266` (open: false)
 - `repository` in `internal/repository` → `repository@c33ac2d2235ef15296e6affc973e9f9a1814d8d4279a094cc67dc4717733a8e6` (open: false)
-- `verification` in `internal/verify` → `verification@736dccb81c9e6927ef182d1ba47da12c7ed08bb5c431ff970c6e52d672f53215` (open: false)
+- `verification` in `internal/verify` → `verification@cbc312b690739579a1831a81f4edd96beceb19bb662f9b607c124e0fb4195624` (open: false)
 
 ## Wiring
 

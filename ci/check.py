@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples/scripts"))
 from demo import ROOT, be, build, digest, executable, read, require, run, save
 from diagnostics import diagnostic_checks
+from fixed_vendor import fixed_checks
 
 
 def engine_handoff(work, atlas):
@@ -420,6 +421,8 @@ def checks(work, result):
     result["step"] = "refunds"
     run(ROOT, sys.executable, "-B", ROOT / "examples/scripts/demo.py", "shop", work / "refund", "--bin", bins)
     require(read(work / "refund/result.json")["pluginsRemoved"], "plugin copies still present")
+    result["step"] = "fixed vendor inputs"
+    result["vendor"] = fixed_checks(work / "deps", tool)
     result["step"] = "offline exchange"
     run(ROOT, sys.executable, "-B", ROOT / "examples/scripts/exchange.py", work / "exchange", "--be", tool)
     result["exchange"] = read(work / "exchange/result.json")

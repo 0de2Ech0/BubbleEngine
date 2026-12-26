@@ -6,8 +6,8 @@ import (
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/policy"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Facts is a deterministic read-only projection. It does not inspect drafts,
@@ -50,10 +50,12 @@ func Facts(v emit.View, idx Index) []model.Fact {
 					return
 				}
 				seen[path] = true
+				edges := idx.Dependencies[path].Imports
 				if dep := idx.Units[path]; dep != nil {
-					for _, child := range dep.Imports {
-						add(child)
-					}
+					edges = dep.Imports
+				}
+				for _, child := range edges {
+					add(child)
 				}
 			}
 			roots := u.Imports

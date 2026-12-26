@@ -176,12 +176,13 @@ func PreviewImport(dir, id string, db model.Catalog, portable bool) (Intake, err
 	}
 	plan.Files = map[string]string{}
 	plan.Excluded = excluded
+	_, fixed := files["vendor/modules.txt"]
 	packages := map[string]*model.Bubble{}
 	tests := map[string][]string{}
 	for _, name := range model.Keys(files) {
 		data := files[name]
 		plan.Files[name] = model.Digest(data)
-		if !strings.HasSuffix(name, ".go") {
+		if !strings.HasSuffix(name, ".go") || fixed && strings.HasPrefix(name, "vendor/") {
 			continue
 		}
 		file, err := emit.ParseSource(name, data)
@@ -233,7 +234,7 @@ func PreviewImport(dir, id string, db model.Catalog, portable bool) (Intake, err
 	for _, name := range model.Keys(files) {
 		owner := root
 		local := name
-		if name != "go.mod" && name != "go.sum" && name != "vendor/modules.txt" {
+		if name != "go.mod" && name != "go.sum" && !(fixed && strings.HasPrefix(name, "vendor/")) {
 			for folder := path.Dir(name); ; folder = path.Dir(folder) {
 				if b := packages[folder]; b != nil {
 					owner = b

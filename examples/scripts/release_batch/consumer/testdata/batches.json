@@ -1,0 +1,10 @@
+[
+  {"limit": 0, "batch": "2.0.0", "count": 0, "outcome": "before", "calls": 0},
+  {"limit": 1, "batch": "1.2.0,1.1.0", "count": 1, "outcome": "ok", "calls": 1},
+  {"limit": 8, "batch": "1.2.0,10.0.1,2.0.0", "count": 3, "outcome": "ok", "calls": 1},
+  {"limit": 2, "batch": "1.1.9,2.0.0", "count": 0, "outcome": "old", "calls": 1},
+  {"limit": 8, "batch": "1.2.0,2.0.0,0.9.0", "count": 2, "outcome": "old", "calls": 1},
+  {"limit": 3, "batch": "", "count": 0, "outcome": "after", "calls": 1},
+  {"limit": 65, "batch": "1.2.0", "count": 0, "outcome": "input", "calls": 0},
+  {"limit": 2, "batch": "1.2.-1", "count": 0, "outcome": "input", "calls": 0}
+]

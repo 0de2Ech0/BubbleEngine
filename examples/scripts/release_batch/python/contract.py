@@ -1,0 +1,1 @@
+Decision = tuple[int, str]

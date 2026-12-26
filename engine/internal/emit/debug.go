@@ -18,17 +18,20 @@ type DebugShell struct {
 	Stubs       []Stub
 	Projections map[string][]string
 	Direct      bool
-	raw         bool
+	raw, bench  bool
+	Codes       map[string]string
 }
 
 // Stub describes the concrete endpoint, not just the local function name.
 type Stub struct {
-	Name      string   `json:"name"`
-	Provider  string   `json:"provider"`
-	Signature string   `json:"signature"`
-	Values    int      `json:"values"`
-	Error     bool     `json:"error"`
-	Failures  []string `json:"failures,omitempty"`
+	Name      string            `json:"name"`
+	Provider  string            `json:"provider"`
+	Signature string            `json:"signature"`
+	Values    int               `json:"values"`
+	Error     bool              `json:"error"`
+	Failures  []string          `json:"failures,omitempty"`
+	Fixed     []string          `json:"-"`
+	Codes     map[string]string `json:"-"`
 	port      boundary.Port
 	endpoint  graph.Endpoint
 	inputs    string
@@ -54,7 +57,19 @@ func (s *DebugShell) stub(name string, end graph.Endpoint, port boundary.Port) s
 // Debug uses the ordinary relay and contract generator with an opt-in trace
 // sink. The normal generator never references a helper or a debug import.
 func Debug(v View, p *graph.Position, entry string, raw bool, keep map[string]bool) (DebugShell, error) {
-	s := DebugShell{raw: raw, Projections: map[string][]string{}, Direct: true}
+	return isolate(v, p, entry, raw, keep, false)
+}
+
+// Benchmark keeps the same isolation boundary and contract generator.
+// Only the stub destinations and trace sink differ.
+func Benchmark(v View, p *graph.Position, entry string, raw bool, keep map[string]bool) (DebugShell, error) {
+	return isolate(v, p, entry, raw, keep, true)
+}
+
+func (s *DebugShell) tracing() bool { return s != nil && !s.bench }
+
+func isolate(v View, p *graph.Position, entry string, raw bool, keep map[string]bool, bench bool) (DebugShell, error) {
+	s := DebugShell{raw: raw, bench: bench, Projections: map[string][]string{}, Direct: true}
 	f := goFile{pkg: p.Go, module: v.Module}
 	var offer boundary.Port
 	for _, q := range p.Interface() {
@@ -71,16 +86,20 @@ func Debug(v View, p *graph.Position, entry string, raw bool, keep map[string]bo
 		}
 	}
 	for i := range s.Stubs {
-		if err := f.debugStub(p, i, &s.Stubs[i]); err != nil {
+		if err := f.debugStub(p, i, &s.Stubs[i], bench); err != nil {
 			return s, err
 		}
 	}
-	f.body.WriteString("func beDebugDestinations()map[string][]any{return map[string][]any{\n")
-	for _, stub := range s.Stubs {
-		fmt.Fprintf(&f.body, "%q:{%s},\n", stub.Name, stub.inputs)
+	if bench {
+		s.Codes = f.benchCodes(p, offer, "beDebugEntry")
+	} else {
+		f.body.WriteString("func beDebugDestinations()map[string][]any{return map[string][]any{\n")
+		for _, stub := range s.Stubs {
+			fmt.Fprintf(&f.body, "%q:{%s},\n", stub.Name, stub.inputs)
+		}
+		f.body.WriteString("}}\n")
+		fmt.Fprintf(&f.body, "func beDebugKinds() []beDebugFailure{return %s}\n", f.debugFailures(p, offer))
 	}
-	f.body.WriteString("}}\n")
-	fmt.Fprintf(&f.body, "func beDebugKinds() []beDebugFailure{return %s}\n", f.debugFailures(p, offer))
 	var err error
 	s.Source, err = f.bytes()
 	return s, err
@@ -122,7 +141,18 @@ func (f *goFile) debugFailures(p *graph.Position, q boundary.Port) string {
 	return b.String()
 }
 
-func (f *goFile) debugStub(p *graph.Position, i int, s *Stub) error {
+// Keep failure values typed. No generated code compares error text.
+func (f *goFile) benchCodes(p *graph.Position, q boundary.Port, prefix string) map[string]string {
+	codes := map[string]string{}
+	for i, k := range q.Failures {
+		name := fmt.Sprintf("%sCode%d", prefix, i)
+		fmt.Fprintf(&f.body, "var %s error = %s\n", name, f.failureCode(p, k.Code))
+		codes[k.ID] = name
+	}
+	return codes
+}
+
+func (f *goFile) debugStub(p *graph.Position, i int, s *Stub, bench bool) error {
 	sig, err := f.signature(s.port)
 	if err != nil {
 		return err
@@ -132,11 +162,28 @@ func (f *goFile) debugStub(p *graph.Position, i int, s *Stub) error {
 	for n, id := range args {
 		params[n] = id + " " + sig.in[n]
 	}
-	fmt.Fprintf(&f.body, "func beDebugStub%d(%s)%s{\n", i, strings.Join(params, ","), sig.returns())
 	s.Values = len(sig.out)
 	if s.Values > 0 && sig.out[s.Values-1] == "error" {
 		s.Values--
 		s.Error = true
+	}
+	for _, failure := range s.endpoint.Port.Failures {
+		s.Failures = append(s.Failures, failure.ID)
+	}
+	if bench {
+		prefix := fmt.Sprintf("beDebugFixed%d_", i)
+		s.Codes = f.benchCodes(p, s.endpoint.Port, prefix)
+		s.Fixed = names(prefix, len(sig.out))
+		for n, id := range s.Fixed {
+			fmt.Fprintf(&f.body, "var %s %s\n", id, sig.out[n])
+		}
+	}
+	fmt.Fprintf(&f.body, "func beDebugStub%d(%s)%s{\n", i, strings.Join(params, ","), sig.returns())
+	if bench {
+		fmt.Fprintln(&f.body, "return "+strings.Join(s.Fixed, ",")+"\n}")
+		s.endpoint = graph.Endpoint{}
+		s.port = boundary.Port{}
+		return nil
 	}
 	values := names("v", s.Values)
 	ptrs := make([]string, s.Values)
@@ -150,9 +197,6 @@ func (f *goFile) debugStub(p *graph.Position, i int, s *Stub) error {
 		dest[n] = "new(" + sig.out[n] + ")"
 	}
 	s.inputs = strings.Join(dest, ",")
-	for _, failure := range s.endpoint.Port.Failures {
-		s.Failures = append(s.Failures, failure.ID)
-	}
 	if s.Error {
 		f.body.WriteString("err:=")
 		values = append(values, "err")

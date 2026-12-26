@@ -3,7 +3,7 @@
 # bed
 
 - at: `command/bed`
-- ref: `bed@1afa0d7821cdc1b56df6ff52597b289947a0c733863d76ddd347e0309fe5e499`
+- ref: `bed@4f14d9b76a67e76c83c9e2c7d34726c98b3cb55aef74da482e2019fc4e48f68f`
 - Go package: `bed`
 
 Prepare disposable Go diagnostics in memory. Cut outgoing calls at their ports, preserve line numbers and collect a diagnostic trace without repository access.

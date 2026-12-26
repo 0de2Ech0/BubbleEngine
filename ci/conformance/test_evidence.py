@@ -1,7 +1,30 @@
-"""An otherwise valid refusal from another executable must not be counted."""
+"""Check the entry inventory and the origin of recorded tariff results."""
 import unittest
 
 from run import refusal_stages
+from tariff import CASES, observations
+
+
+class EntryEvidence(unittest.TestCase):
+    def setUp(self):
+        self.rows = {"Rate": [
+            dict(region=r, grams=g, cents=c, code=k,
+                 calls=dict.fromkeys(("rate", "quote", "exchange"), int(k != "weight")))
+            for r, g, c, k in CASES
+        ]}
+
+    def test_single_cannot_cover_dual(self):
+        observations(["Rate"], self.rows)
+        with self.assertRaisesRegex(ValueError, "entry mismatch"):
+            observations(["Rate", "Express"], self.rows)
+
+    def test_each_order_needs_its_own_outcome_and_counts(self):
+        for i, edit in [(0, dict(cents=0)), (1, dict(grams=1)), (7, dict(region=0)),
+                        (5, dict(calls={"rate": 1, "quote": 0, "exchange": 0}))]:
+            rows = self.rows["Rate"].copy()
+            rows[i] = rows[i] | edit
+            with self.subTest(order=i), self.assertRaisesRegex(ValueError, "Rate"):
+                observations(["Rate"], {"Rate": rows})
 
 
 class RefusalEvidence(unittest.TestCase):

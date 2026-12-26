@@ -3,16 +3,16 @@
 # command
 
 - at: `command`
-- ref: `command@998ad4031c3e036bd2f5a7930b8be66fcdbc4335684f403d360043137078c99e`
+- ref: `command@ce09904b5e262da5e5bf43a42127a62f9c2d5feecc31529285bbfed7a4eeb266`
 - composite
 
 Dispatch project operations, evaluate validator upgrades and keep debug projections outside verification and storage.
 
 ## Slots
 
-- `entry` in `.` → `entry@6cc4218224a4be31dcb162241ace639515e7fc5be6a9195a74d6c8692bf1287d` (open: false)
+- `entry` in `.` → `entry@92921fa1c8ccdfebc2c0d26c39a24ec74c57eb8cd313ef855b38726c23c93c90` (open: false)
 - `compat` in `internal/compat` → `compat@8d65bd0a8116b7992d689383e45950ae9fbc3df4a00e91aae8d0803a86576abf` (open: false)
-- `bed` in `internal/bed` → `bed@1afa0d7821cdc1b56df6ff52597b289947a0c733863d76ddd347e0309fe5e499` (open: false)
+- `bed` in `internal/bed` → `bed@4f14d9b76a67e76c83c9e2c7d34726c98b3cb55aef74da482e2019fc4e48f68f` (open: false)
 
 ## Wiring
 

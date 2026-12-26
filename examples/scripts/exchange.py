@@ -155,6 +155,26 @@ def ship(source, dest, folder, label, first, last, *, exercise=False):
                 receipt=accepted["receipt"], forks=accepted.get("forks", []), replay="unchanged")
 
 
+def align_documents(copy, writer):
+    """The 0.6 writer did not generate position documents. Repair only a restored copy."""
+    prior = copy.state()
+    if prior["status"] == writer:
+        return []
+    files = copy.call("view")["files"]
+    docs = {name: dict(slot=f["owner"], sha256=f["sha256"]) for name, f in files.items()
+            if f["generated"] and name.endswith("_doc.md") and name not in prior["files"]}
+    require(docs and not writer["files"]["missing"] and prior["status"] ==
+            dict(writer, files=dict(writer["files"], missing=sorted(docs))), "unexpected writer difference")
+    plan = copy.call("repair-docs", "--preview")
+    require(plan["preview"] and plan["root"] == writer["root"] and plan["generated"] == docs
+            and copy.state() == prior, "unexpected document preview")
+    applied = copy.call("repair-docs", "--expect", plan["digest"])
+    expected = prior["files"] | {k: v["sha256"] for k, v in docs.items()}
+    require(applied == dict(plan, preview=False) and copy.state() == dict(prior, status=writer, files=expected),
+            "document repair changed other files, history or selection")
+    return sorted(docs)
+
+
 def replay(folder, tool, previous):
     recipe = ROOT / "examples/projects/shipping"
     a, b, branch, full = [Library(tool, folder / name) for name in ("A", "B", "fork", "restored")]
@@ -169,6 +189,8 @@ def replay(folder, tool, previous):
     seed = folder / "early.json"
     first = reader.call("backup", seed)
     be(tool, folder, "restore", seed, branch.path, "--sha256", first["sha256"])
+    require(branch.state() == reader.state(), "early restore changed library")
+    repaired = align_documents(branch, origin.call("status", "--files"))
 
     # A new reader backs up the old working format, including an unused
     # release, a modified source and a private extra. Keep the original.
@@ -179,10 +201,12 @@ def replay(folder, tool, previous):
     source = folder / "original.json"
     saved = reader.call("backup", source)
     be(tool, folder, "restore", source, a.path, "--sha256", saved["sha256"])
-    require(a.state() == reader.state() and a.call("history") == events and a.call("status", "--files") == current,
+    require(a.state() == reader.state() and a.call("history") == events,
             "old library or unselected release changed on restore")
+    require(align_documents(a, current) == repaired and a.call("status", "--files") == current,
+            "inconsistent document migration")
     upgrade = dict(writer=origin.call("version"), reader=a.call("version"), archive=saved["sha256"],
-                   root=initial, unused=unused, operations=[entry["op"] for entry in events])
+                   root=initial, unused=unused, documents=repaired, operations=[entry["op"] for entry in events])
     one = ship(a, b, folder, "unused", 1, 2, exercise=True)
     require(one["objects"] == 1 and one["reused"] > 0 and b.call("inspect", "north")["ref"] == old
             and not (b.path / "本机草稿.txt").exists(), "wrong shared-dependency delta")

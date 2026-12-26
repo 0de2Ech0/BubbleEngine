@@ -16,7 +16,10 @@
 | `conformance/calls.go.txt` | 协议 02 注入真实目标函数调用计数的测试模板 |
 | `conformance/embed.go.txt` | 协议 03 对照接入前后 `string` 与 `embed.FS` 的真实输出 |
 | `conformance/portable.py` | 协议 03 验证父级改线、目录重排、双向导入、静态资产和跨模块复挂后的原生运行 |
-| `conformance/test_evidence.py` | 协议 03 的拒绝证据回归，覆盖同版、混版、缺摘要和错误阶段 |
+| `fixed_vendor.py` | 从本机 Go SDK 取两个固定包，在独立工程中核对依赖图、局部失效、复用和传递禁令 |
+| `conformance/batch.py` 与 `test_batch.py` | 核对两次投影、运行材料、工具、选版、逐项拒绝、导出和回退 |
+| `conformance/records.py` 与 `tariff.py` | 重新读取原始回执、费率选版、订单覆盖计数与拒绝现场 |
+| `conformance/test_evidence.py` | 协议 03 的证据回归，覆盖混用入口、订单、调用计数、程序摘要和拒绝阶段 |
 
 ## 二、只用 Go 运行首用回归
 
@@ -41,6 +44,7 @@ python -B -X utf8 ci/check.py ../be-check
 - 用 Atlas 查看 `scan.Inspect`，检查 `atlas/internal/analysis` 的测试复用，并向生产与测试草稿注入禁止导入，确认执行前即被根规则拒绝且现场不变；
 - 重跑纯 Go 练习、退款演示（含移除插件副本后的强制复验）及[离线交换](../docs/命令行与协作手册.md#四离线归档与增量交换)；
 - 在临时引擎库中强制验证 `repository/provenance` 与 `verification/events` 并核对复用，拒绝单边切换 `compat`，检查选测只覆盖目标组合及其相关验证，同时逐次注入 `os`、`os/exec`、`store`、`transfer` 违规导入与反向依赖，确认根规则拦截。
+- 在双区运费项目上导出带契约及裸实现的原生微基准，核对错误预期确实失败，原项目与证据不变。另用 SDK 所附的固定依赖实测导入和架构拒绝。
 - 从嵌套布局只读预览同时移动 `selection`、`repository` 和 `boundary`，逐位置核对版本、存储源码和生成转发包的导入。确认工作树与选版不动后，实测单版本验证器草稿。
 
 结果写入 `<out>/summary.json`。失败时先查看 `step` 与 `failure`；输出目录可能含本机路径，分享前请筛选。
@@ -55,9 +59,23 @@ python -B -X utf8 ci/conformance/run.py ../be-conformance-full --with-python-rat
 说明：
 
 - 可传 `--be 路径` 复用已构建的 `be`（CI 中复用 `ci/check.py` 产出的同一可执行文件）。
-- 已有 `examples/scripts/python_rates/run.py` 和 `refusals.py` 输出时，改传 `--rates DIR` 和 `--refusals DIR`。
+- 已有 `examples/scripts/python_rates/run.py` 和 `refusals.py` 输出时，改传 `--rates DIR` 和 `--refusals DIR`。请在同一主机上保留完整目录与匹配的解释器。检查会读回快照、原始日志、探针计数和各项拒绝前后的选版。
 - `summary.json` 的 `beSHA256` 指向本次实际程序。`protocols.p3_language.evidence` 分开记录正例和拒绝用例的来源。`executed` 表示本次套件执行，`recorded` 表示读取已生成的记录，`not run` 表示未检查。旧版 `refusals.json` 若缺少逐项程序摘要，请用同一程序重跑七项拒绝。
 - `p4_isolation` 显式标注 `scope: "rule-level-conformance"`，仅验证委托判定规则，不替代操作系统级隔离证明。
+
+### 在本机核对两个非 Go 端口
+
+按[批量版本检查](../examples/scripts/release_batch/README.md)准备三个依赖归档和工具，再在源码根目录执行。下例使用 Linux 路径，Windows 请将 `be` 换成 `be.exe` 并使用 PATH 中的 `python.exe`。所有运行都使用 `ci/check.py` 构建的同一份工具。
+
+```sh
+python3 -B -X utf8 -m unittest discover -s ci/conformance
+python3 -B -X utf8 examples/scripts/python_rates/run.py ../be-dual --be ../be-check/bin/be --dual
+python3 -B -X utf8 examples/scripts/python_rates/refusals.py ../be-rejected --be ../be-check/bin/be
+python3 -B -X utf8 examples/scripts/release_batch/exercise.py ../be-batch --be ../be-check/bin/be --cache ../batch-cache
+python3 -B -X utf8 ci/conformance/run.py ../be-all --be ../be-check/bin/be --rates ../be-dual --refusals ../be-rejected --batch ../be-batch
+```
+
+`--batch` 会读回实物并用相同 BE 展开静态视图。它核对每次运行记录的结果，不能替代 `exercise.py` 的实际执行。只运行默认命令时，`evidence.releaseBatch` 保持 `not run`。
 
 ## 五、CI 流水线配置
 
@@ -68,6 +86,8 @@ python -B -X utf8 ci/conformance/run.py ../be-conformance-full --with-python-rat
 3. Linux 额外运行 `examples/scripts/python_rates/refusals.py`（7 类拒绝反例）；
 4. `ci/conformance/run.py` 复用同一份 `be` 与上述跨语言证据；
 5. 核对工作树无意外改动或未跟踪文件。
+
+两个作业均检查回执判定器。在手动触发时可选 `batch`。选中后 Linux 作业额外配置 Node 24，使用跑机的 Rust 工具链，联网下载并校验三个已登记的依赖归档，随后离线运行三种语言的适配器，并把记录传入同一次一致性核验。常规推送及拉取请求不下载这三个归档。
 
 竞态测试（`-race`）、完整自举、异机恢复与独立开发者试用另行记录。
 

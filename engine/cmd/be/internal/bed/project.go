@@ -45,6 +45,9 @@ func add(files map[string]emit.File, name string, data []byte) error {
 // Build constructs only the target's package, the stubbed shell, the
 // native test driver and the declarations needed to type-check them.
 func Build(v emit.View, q Request, marks []Watch) (Project, error) {
+	if q.Bench && len(marks) != 0 {
+		return Project{}, fmt.Errorf("benchmark excludes BED watches")
+	}
 	p, err := v.Root.Find(q.At)
 	if err != nil {
 		return Project{}, err
@@ -73,8 +76,24 @@ func Build(v emit.View, q Request, marks []Watch) (Project, error) {
 	if err != nil {
 		return j, err
 	}
-	if err = j.runtime(p.Go, plan); err != nil {
+	if q.Bench {
+		var src []byte
+		src, err = benchmark(p.Go, sig, plan, shell, q.Expect)
+		if err == nil {
+			err = add(j.Files, path.Join(j.Dir, "zz_bed_test.go"), src)
+		}
+	} else {
+		err = j.runtime(p.Go, plan)
+	}
+	if err != nil {
 		return j, err
+	}
+	if v.Dependencies != nil {
+		for name, f := range v.Files {
+			if name == "go.sum" || strings.HasPrefix(name, "vendor/") {
+				j.Files[name] = f
+			}
+		}
 	}
 	return j, model.CheckPaths(model.Keys(j.Files))
 }
@@ -87,6 +106,9 @@ func newClosure(v emit.View) *closure {
 		}
 		return nil
 	})
+	for id, dep := range v.Dependencies {
+		c.names[id] = dep.Name
+	}
 	return c
 }
 
@@ -101,7 +123,11 @@ func (j *Project) assemble(c *closure, p *graph.Position, q Request, marks []Wat
 			return emit.DebugShell{}, err
 		}
 	}
-	shell, err := emit.Debug(c.view, p, q.Name, q.Raw || q.Function, keep)
+	isolate := emit.Debug
+	if q.Bench {
+		isolate = emit.Benchmark
+	}
+	shell, err := isolate(c.view, p, q.Name, q.Raw || q.Function, keep)
 	if err != nil {
 		return shell, err
 	}
@@ -122,8 +148,8 @@ func validate(v emit.View, p *graph.Position, q Request) error {
 			return fmt.Errorf("%s.%s: expected a give port", p.Path, q.Name)
 		}
 	}
-	if _, deps, err := emit.Module(v.Files["go.mod"].Data); err != nil || deps {
-		return fmt.Errorf("debug requires a standalone Go module without external dependencies")
+	if _, deps, err := emit.Module(v.Files["go.mod"].Data); err != nil || deps && v.Dependencies == nil {
+		return fmt.Errorf("debug requires fixed vendor inputs for external dependencies")
 	}
 	return nil
 }
@@ -131,7 +157,7 @@ func validate(v emit.View, p *graph.Position, q Request) error {
 func (j *Project) target(c *closure, p *graph.Position) error {
 	for _, name := range model.Keys(c.view.Files) {
 		file := c.view.Files[name]
-		if file.Owner != p.Path || file.Generated && file.Name != "zz_bubble_read.go" || strings.HasSuffix(name, "_test.go") {
+		if file.Owner != p.Path || strings.HasPrefix(name, "vendor/") || file.Generated && file.Name != "zz_bubble_read.go" || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
 		if emit.NativeInput(name) {
@@ -193,6 +219,11 @@ func (j *Project) inspect(c *closure, q Request) (*ast.FuncType, error) {
 			return nil, err
 		}
 		if !file.Generated {
+			if q.Bench {
+				if err := benchNames(u); err != nil {
+					return nil, err
+				}
+			}
 			if err := reserved(u); err != nil {
 				return nil, err
 			}

@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      batch:
+        description: Prepare pinned archives and check all release workers on Linux
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,8 +55,23 @@ jobs:
       - name: Check rejected tariff replacements
         if: runner.os == 'Linux'
         run: python -B -X utf8 examples/scripts/python_rates/refusals.py ../be-refusals --be ${{ matrix.tool }}
+      - name: Check conformance evidence handling
+        run: python -B -X utf8 -m unittest discover -s ci/conformance
+      - uses: actions/setup-node@v6
+        if: runner.os == 'Linux' && inputs.batch
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare pinned worker packages
+        if: runner.os == 'Linux' && inputs.batch
+        run: python -B -X utf8 examples/scripts/release_batch/native.py ../batch-cache
+      - name: Check the three release workers offline
+        if: runner.os == 'Linux' && inputs.batch
+        run: |
+          python -B -X utf8 examples/scripts/release_batch/exercise.py ../be-batch --cache ../batch-cache --be ${{ matrix.tool }}
+          echo "BATCH_EVIDENCE=--batch ../be-batch" >> "$GITHUB_ENV"
       - name: Check stable protocols against the same executable
-        run: python -B -X utf8 ci/conformance/run.py ../be-conformance --be ${{ matrix.tool }} --rates ../be-rates ${{ matrix.evidence }}
+        run: python -B -X utf8 ci/conformance/run.py ../be-conformance --be ${{ matrix.tool }} --rates ../be-rates ${{ matrix.evidence }} ${{ env.BATCH_EVIDENCE }}
       - name: Check for unexpected edits
         shell: bash
         run: |

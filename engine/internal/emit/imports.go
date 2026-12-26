@@ -138,7 +138,7 @@ func Connected(db model.Catalog, root string) (*graph.Position, error) {
 // StoreFile is the inverse for native working inputs, including tests,
 // newly added files and independent collaborator drafts.
 func (v View) StoreFile(p *graph.Position, name string, data []byte) ([]byte, error) {
-	if p.Packages == nil || !strings.HasSuffix(name, ".go") {
+	if p.Packages == nil || !strings.HasSuffix(name, ".go") || strings.HasPrefix(name, "vendor/") {
 		return data, nil
 	}
 	return gosyntax.RewriteImports(path.Join(p.Dir, name), data, imports{v.Module, p, p.Packages}.stored)
@@ -154,7 +154,7 @@ func (v View) modulePackage(p *graph.Position) bool {
 		return true
 	}
 	for name := range p.Files {
-		if strings.HasSuffix(name, ".go") {
+		if strings.HasSuffix(name, ".go") && !strings.HasPrefix(name, "vendor/") {
 			return true
 		}
 	}

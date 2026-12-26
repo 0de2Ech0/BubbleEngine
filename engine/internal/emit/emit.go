@@ -45,9 +45,11 @@ type View struct {
 	Target Target
 	Claims []Claim
 	policy.Plan
-	Module string
-	Files  map[string]File
-	owners map[string]string
+	Module       string
+	Dependencies map[string]Dependency
+	Language     string
+	Files        map[string]File
+	owners       map[string]string
 }
 
 // Render constructs the entire candidate without touching the user's tree.
@@ -90,22 +92,26 @@ func render(db model.Catalog, plan policy.Plan, target Target, layout Projection
 	tree := plan.Root
 	v := View{Target: target, Plan: plan, Files: map[string]File{}, owners: map[string]string{}}
 	err := v.Walk(func(p *graph.Position) error {
-		header, hasModule := p.Files["go.mod"]
+		_, hasModule := p.Files["go.mod"]
 		mounted := p != tree && hasModule
 		if mounted {
-			_, deps, err := Module(header)
-			if err != nil || deps || p.Go == "" && len(p.Targets) == 0 || p.Go == "main" || p.Dir == "." {
-				return fmt.Errorf("%s: only standalone library packages without module dependencies can be mounted", p.Path)
+			if err := mountInputs(tree.Files, p.Files); err != nil {
+				return fmt.Errorf("%s: %w", p.Path, err)
+			}
+			if p.Go == "" && len(p.Targets) == 0 || p.Go == "main" || p.Dir == "." {
+				return fmt.Errorf("%s: only standalone library packages can be mounted", p.Path)
 			}
 		}
 		for _, name := range model.Keys(p.Files) {
 			data := p.Files[name]
 			// Only the host module participates in a build. Keep both inputs
 			// in the library version, including empty or stale checksums.
-			if mounted && (name == "go.mod" || layout == Current && name == "go.sum") {
+			if mounted && (name == "go.mod" || layout == Current && (name == "go.sum" || strings.HasPrefix(name, "vendor/"))) {
 				continue
 			}
-			if !model.SafeName(name) || (strings.HasSuffix(name, ".go") && (p.Go == "" || path.Dir(name) != ".")) {
+			_, fixed := p.Files["vendor/modules.txt"]
+			dependency := p == tree && fixed && strings.HasPrefix(name, "vendor/")
+			if !model.SafeName(name) || (!dependency && strings.HasSuffix(name, ".go") && (p.Go == "" || path.Dir(name) != ".")) {
 				return fmt.Errorf("%s: invalid asset file %q", p.Path, name)
 			}
 			if err := v.add(p, name, data, false); err != nil {
@@ -233,7 +239,7 @@ func (v *View) functions(p *graph.Position, docs *docLayout) (map[string]string,
 	set := token.NewFileSet()
 	var activeFiles []*ast.File
 	for _, name := range model.Keys(p.Files) {
-		if !strings.HasSuffix(name, ".go") {
+		if !strings.HasSuffix(name, ".go") || strings.HasPrefix(name, "vendor/") {
 			continue
 		}
 		full := path.Join(p.Dir, name)

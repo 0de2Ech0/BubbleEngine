@@ -1,0 +1,17 @@
+{
+  "python": {
+    "file": "semver-3.0.4-py3-none-any.whl",
+    "sha256": "9c824d87ba7f7ab4a1890799cec8596f15c1241cb473404ea1cb0c55e4b04746",
+    "url": "https://files.pythonhosted.org/packages/a6/24/4d91e05817e92e3a61c8a21e08fd0f390f5301f1c448b137c57c4bc6e543/semver-3.0.4-py3-none-any.whl"
+  },
+  "typescript": {
+    "file": "semver-7.7.2.tgz",
+    "sha256": "290a29b26644b16ad172c21797c5523788b537a7784ffd175607c4812653504e",
+    "url": "https://registry.npmjs.org/semver/-/semver-7.7.2.tgz"
+  },
+  "rust": {
+    "file": "semver-1.0.26.crate",
+    "sha256": "56e6fa9c48d24d85fb3de5ad847117517440f6beceb7798af16b4a87d616b8d0",
+    "url": "https://static.crates.io/crates/semver/semver-1.0.26.crate"
+  }
+}

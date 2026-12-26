@@ -111,15 +111,15 @@ func importPath(idx Index, id, target string) []string {
 			return route
 		}
 		u := idx.Units[head]
-		if u == nil {
-			continue
-		}
-		imports := u.Imports
-		if head == id {
-			imports = slices.Concat(imports, u.TestImports)
+		imports := idx.Dependencies[head].Imports
+		if u != nil {
+			imports = u.Imports
+			if head == id {
+				imports = slices.Concat(imports, u.TestImports)
+			}
 		}
 		for _, dep := range imports {
-			if _, seen := prev[dep]; !seen && idx.Units[dep] != nil {
+			if _, seen := prev[dep]; !seen && (idx.Units[dep] != nil || idx.Dependencies[dep].Module != "") {
 				prev[dep] = head
 				queue = append(queue, dep)
 			}
@@ -155,6 +155,16 @@ func inputChanges(old, next Index, id string) []InputDelta {
 	}
 	for _, name := range model.Keys(present) {
 		changes = append(changes, InputDelta{Package: name, Via: importPath(old, id, name), Side: "baseline", Kind: "removed dependency"})
+	}
+	for _, name := range b.External {
+		if !slices.Contains(a.External, name) || next.Dependencies[name].Inputs != old.Dependencies[name].Inputs {
+			changes = append(changes, InputDelta{Package: name, Via: importPath(next, id, name), Side: "candidate", Kind: "fixed dependency"})
+		}
+	}
+	for _, name := range a.External {
+		if !slices.Contains(b.External, name) {
+			changes = append(changes, InputDelta{Package: name, Via: importPath(old, id, name), Side: "baseline", Kind: "removed fixed dependency"})
+		}
 	}
 	if len(changes) == 0 && slices.Equal(old.shared, next.shared) {
 		changes = append(changes, InputDelta{Package: id, Via: []string{id}, Side: "candidate", Kind: "binding context"})

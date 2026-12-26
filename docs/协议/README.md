@@ -10,8 +10,10 @@
 | --- | --- | --- | --- |
 | 01 | [视图与观测回执协议](01-视图与观测回执协议.md) | **已交付基线（v1）** | `p1_receipt` |
 | 02 | [验证器与观察器协议](02-验证器与观察器协议.md) | **已交付基线（v1）** | `p2_contracts` |
-| 03 | [语言适配器与入口覆盖协议](03-语言适配器与入口覆盖协议.md) | **参考实现草案**（Python `south.Rate` 已验证；最终冻结前仍需第二个真实端口） | `p3_language`（含可选 `--with-python-rates` / `--rates` / `--refusals`） |
+| 03 | [语言适配器与入口覆盖协议](03-语言适配器与入口覆盖协议.md) | **公共端口契约 v1**，费率与批量版本检查。语言专项分别列明 | `p3_language`，按需加 `--with-python-rates`、`--rates`、`--refusals` 或 `--batch` |
 | 04 | [平台隔离核验接口](04-平台隔离核验接口.md) | **接口草案**（规则级一致性已入仓；OS 启动前隔离目前位于仓外离线 Linux 实验） | `p4_isolation`（`scope: "rule-level-conformance"`） |
+
+详见[内核冻结与兼容契约](../内核冻结与兼容契约.md)。
 
 ## 通用版本与安全原则
 
@@ -32,4 +34,5 @@ python -B -X utf8 ci/conformance/run.py ../be-conformance-full --with-python-rat
 
 - 已有构建好的 `be` 时可用 `--be 路径` 复用，避免重复编译。
 - 已有 `python_rates/run.py` 与 `refusals.py` 输出时，可改用 `--rates DIR` 和 `--refusals DIR` 核对现有证据。
+- 三语言的[批量版本检查](../../examples/scripts/release_batch/README.md)需另外准备原生依赖，在生成记录的同一环境传入 `--batch DIR`。它可以与两项费率记录组合使用。
 - 汇总写入 `<out>/summary.json`，各协议子结果包含 `ok`、`seconds` 及范围说明（`p4_isolation` 显式标记 `scope: "rule-level-conformance"`）。

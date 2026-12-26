@@ -46,6 +46,10 @@ For Go components packed with logical `targets`:
 - In a personal project, `be debug --at SLOT.GIVE --out NEW_DIR` writes a standalone Go reproduction. Supply `--args` and `--stub` to set concrete inputs. Keep the output private. Use `--run` only on trusted code. Compare the same inputs with `--raw` and inspect `trace.calls` and rule owners. `--func SLOT.NAME` selects a handwritten function and its local declarations.
 - Only `--draft SLOT` reads a work-in-progress watch. Keep `//bed:watch name` on its own statement line. Leave a blank line in its place before publishing. Retest the complete candidate. Neither a trace nor a Clean recommendation replaces verification.
 
+Use `be debug --bench --expect JSON --out NEW_DIR` with fixed scalar inputs. Run `examples/scripts/bench_ab.py` on one implementation draft with unchanged tests, consumers, stubs and expected results. Keep negative examples outside the candidate and check the full root with real providers. Review `be test --force`, a warm run and a matching Clean report before accepting a measured change.
+
+For Go modules with dependencies, prepare `go.mod`, `go.sum` and `vendor/` with Go outside BE. Inspect `graph.dependencies` and the affected test inputs. Check a native `-mod=vendor` export with an empty module cache. Explicit dependency permission never proves purity.
+
 ## 3. Clean Git Root Synchronization
 
 Tracked roots in this repository:

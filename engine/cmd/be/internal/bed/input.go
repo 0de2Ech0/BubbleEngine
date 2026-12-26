@@ -14,10 +14,11 @@ import (
 // Request names a give port or a handwritten function at a single site.
 // Stubs are per local need or fully qualified recovery endpoint.
 type Request struct {
-	At, Name      string
-	Function, Raw bool
-	Args          string
-	Stubs         map[string]string
+	At, Name             string
+	Function, Raw, Bench bool
+	Expect               string
+	Args                 string
+	Stubs                map[string]string
 }
 
 // Report is produced by the disposable native test, never by verification.

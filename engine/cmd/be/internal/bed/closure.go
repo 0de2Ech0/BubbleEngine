@@ -142,7 +142,12 @@ func (c *closure) need(pkg, name string) error {
 		return nil
 	}
 	if f, ok := part.node.(*ast.FuncDecl); ok {
-		if !c.predicate(pkg, name) && f.Recv == nil || !simpleBody(f.Body) {
+		allowed := c.predicate(pkg, name)
+		safe := simpleBody(f.Body)
+		if allowed && name == "Observe" {
+			safe = p.standaloneObserver()
+		}
+		if !allowed && f.Recv == nil || !safe {
 			return fmt.Errorf("%s.%s: cannot isolate executable dependency", pkg, name)
 		}
 	}
@@ -156,6 +161,30 @@ func (c *closure) need(pkg, name string) error {
 		return c.need(pkg, name+".Error")
 	}
 	return nil
+}
+
+// Only the benchmark's declared runtime observer can execute here.
+// Its actual body (including logging) is a cost of the contract. Never
+// discard initialization or include a second application executable.
+func (p *support) standaloneObserver() bool {
+	for _, u := range p.files {
+		if u.imports["_"] != "" {
+			return false
+		}
+		for _, d := range u.ast.Decls {
+			switch x := d.(type) {
+			case *ast.GenDecl:
+				if x.Tok == token.VAR {
+					return false
+				}
+			case *ast.FuncDecl:
+				if x.Recv == nil && x.Name.Name == "init" {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func (c *closure) predicate(pkg, name string) bool {
