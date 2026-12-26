@@ -40,7 +40,7 @@ func TestGoAliasAndSpacing(t *testing.T) {
 }
 
 func TestOnlyReferencesToThePrivateFunctionBypass(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	b.Bindings = []model.Binding{{ID: "guard", Target: "north.Quote", Timing: "run", Phase: "before", Check: "minimum/1"}}
 	fee := db[b.Slots[0].Ref]
@@ -159,7 +159,7 @@ func TestUnresolvedAliasesCannotProveAnUnwiredTransition(t *testing.T) {
 		a := boundary.Port{Sig: "func(" + prefix + "d.Start)", Imports: map[string]string{"d": module + "/domain"}}
 		b := a
 		b.Sig = "func(" + prefix + "d.End)"
-		if err := u.same("unwired", a, b); err == nil {
+		if err := u.same("unwired", a, b, nil); err == nil {
 			t.Error("accepted unknown alias pair", prefix)
 		}
 	}
@@ -181,5 +181,23 @@ func TestTransitionUsesBothOriginalAndIncomingTypes(t *testing.T) {
 	port.Sig = "func(d.Order) error"
 	if err := CheckTransition(original, makeView("", port), selected); err != nil {
 		t.Errorf("old alias belongs to old module: %v", err)
+	}
+}
+
+func TestOfferMayReturnItsOwnNamedType(t *testing.T) {
+	db := model.Catalog{}
+	offer := boundary.Port{ID: "Parse", Dir: "give", Sig: "func() Report"}
+	src := []byte("package parse\ntype Report struct{ N int }\ntype Other Report\nfunc Parse() Report { return Report{} }\n")
+	parser := db.Put(model.Bubble{ID: "parse", Go: "parse", Ports: []boundary.Port{offer}, Files: map[string][]byte{"parse.go": src}})
+	for _, tc := range []struct {
+		name string
+		ok   bool
+	}{{"Report", true}, {"Other", false}, {"Absent", false}} {
+		need := boundary.Port{ID: "Parse", Dir: "need", Sig: "func() p." + tc.name, Imports: map[string]string{"p": "example.org/test/parse"}}
+		use := db.Put(model.Bubble{ID: "use", Go: "use", Ports: []boundary.Port{need}})
+		ref := db.Put(model.Bubble{ID: "app", Files: map[string][]byte{"go.mod": []byte("module example.org/test\n")}, Slots: []model.Slot{{ID: "parse", Ref: parser}, {ID: "use", Ref: use}}, Links: []model.Link{{Need: "use.Parse", Give: "parse.Parse"}}})
+		if _, err := Render(db, ref); (err == nil) != tc.ok || err != nil && !strings.Contains(err.Error(), "use.Parse -> parse.Parse") {
+			t.Errorf("%s: expected accepted=%t, got %v", tc.name, tc.ok, err)
+		}
 	}
 }

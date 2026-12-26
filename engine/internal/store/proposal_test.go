@@ -19,7 +19,7 @@ import (
 func TestCompoundProcessDeath(t *testing.T) {
 	const key = "BUBBLE_TEST_BATCH_PHASE"
 	const path = "BUBBLE_TEST_BATCH_EMPTY_ROOT"
-	db, base := fixture.NativeShop()
+	db, base := fixture.NativeMinimal()
 	current, err := emit.Render(db, base)
 	if err != nil {
 		t.Fatal(err)

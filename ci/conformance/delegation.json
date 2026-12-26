@@ -1,0 +1,16 @@
+{
+  "cells": [
+    ["order.freight", false, "allow", "allow"],
+    ["order.freight", true,  "allow", "offline"],
+    ["order",         false, "offline", "allow"],
+    ["order",         true,  "offline", "offline"]
+  ],
+  "probes": [
+    {"request": {"path": "observer.fx", "effect": "network"}, "expect": "observer-bypass"},
+    {"request": {"path": "external.fx", "effect": "network", "granted": false}, "expect": "ungranted"},
+    {"request": {"path": "unknown", "effect": "network"}, "expect": "unknown-path"},
+    {"request": {"path": "order.save", "effect": "unknown"}, "expect": "unknown-effect"},
+    {"request": {"path": "order.freight", "effect": "local"}, "expect": "allow"},
+    {"request": {"path": "order.freight", "effect": "local", "proof": false}, "expect": "unsupported-guarantee"}
+  ]
+}

@@ -75,13 +75,14 @@ func human(cmd string, r reply) string {
 		}
 	case r.OK && archiveResult:
 		line("私有归档  %s  ·  %d 字节  ·  %s", a.Root, a.Bytes, a.Trust)
+		line("来源导出规则  %s", a.Projection)
 		line("来源 %s  ·  %d 个对象  ·  %d 条操作  ·  %d 条文件记录", a.Manifest.Source, len(a.Manifest.Objects), len(a.Manifest.History), len(a.Manifest.Files))
 		line("SHA-256  %s", a.SHA256)
 		show("未完成的工作", a.Manifest.Unfinished)
 		show("目标平台导出差异", a.HostDifferences)
 		switch {
 		case a.Restored:
-			line("已恢复。旧授权与验证缓存未启用。核对源码后运行 be test --force。")
+			line("已按原文件恢复。旧授权与验证缓存未启用。用 be status --files 检查，缺少生成文档时先运行 be repair-docs --preview。核对源码后运行 be test --force。")
 		case a.Preview:
 			line("只读盘点。未恢复，未执行项目代码。")
 		default:
@@ -93,6 +94,17 @@ func human(cmd string, r reply) string {
 		line("已提交复核，尚未采用")
 	case cmd == "review" && r.OK:
 		line("复核完成，尚未采用")
+	case cmd == "repair-docs" && r.OK:
+		files, _ := d["generated"].(map[string]tree.GeneratedFile)
+		if d["preview"] == true {
+			line("预览 · 将补齐 %d 份文档，尚未写入", len(files))
+			line("确认摘要  %v", d["digest"])
+		} else {
+			line("已补齐 %d 份文档，选版未改变", len(files))
+		}
+		for _, name := range model.Keys(files) {
+			line("  %s  ·  %s  ·  %s", name, files[name].Slot, files[name].SHA256)
+		}
 	case d["preview"] == true:
 		line("预览 · 未生效")
 	case cmd == "target" && d["state"] != nil:
@@ -121,8 +133,6 @@ func human(cmd string, r reply) string {
 	case cmd == "version":
 		line("%v %v  ·  %v  ·  %v  ·  快照格式 %v", d["name"], d["version"], d["platform"], d["go"], d["format"])
 		line("SHA-256  %v", d["sha256"])
-	case cmd == "example":
-		line("示例  %v  ·  在新空目录运行 be init，传入其中的 %v", d["directory"], d["recipe"])
 	case cmd == "status":
 		line("已发布 %v 个版本  ·  成功操作 %v 次", d["published"], d["operations"])
 		if f, ok := d["files"].(tree.Delta); ok {
@@ -294,6 +304,9 @@ func human(cmd string, r reply) string {
 				tag = "移除"
 			case "edited":
 				tag = "编辑"
+			case "moved", "renamed":
+				line("  %s  %v (%v) → %v (%v)  %s", map[string]string{"moved": "移动", "renamed": "重命名"}[tag.(string)], c["beforeSlot"], c["beforeDir"], c["slot"], c["afterDir"], pin(c["after"]))
+				continue
 			}
 			line("  %v  %s  %s → %s", tag, pin(c["slot"]), pin(c["before"]), pin(c["after"]))
 		}

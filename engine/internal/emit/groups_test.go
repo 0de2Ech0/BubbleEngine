@@ -9,7 +9,7 @@ import (
 )
 
 func TestSharedObservationPreservesBothOwners(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	child := db[b.Slots[0].Ref]
 	inside := model.Binding{ID: "author", Target: "self.Quote", Timing: "test", Check: "equal/1", Input: 6, Want: 6, Share: true}
@@ -47,7 +47,7 @@ func TestBypassOfCheckedPrivateFunctionIsRejected(t *testing.T) {
 		"func Unchecked(n int)(int,error){return quote(n)}",
 		"var Other=quote",
 	} {
-		db, root := fixture.NativeShop()
+		db, root := fixture.NativeMinimal()
 		b := db[root]
 		child := db[b.Slots[0].Ref]
 		child.Bindings = []model.Binding{{ID: "limit", Target: "self.Quote", Timing: "run", Phase: "before", Check: "minimum/1"}}
@@ -60,7 +60,7 @@ func TestBypassOfCheckedPrivateFunctionIsRejected(t *testing.T) {
 }
 
 func TestAfterRejectKeepsTheMeasuredAmount(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	b.Bindings = []model.Binding{
 		{ID: "input", Target: "north.Quote", Timing: "run", Phase: "before", Check: "minimum/1"},

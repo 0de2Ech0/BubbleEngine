@@ -40,7 +40,7 @@ func readPlan(r *store.Repo, file string) (model.Proposal, error) {
 // Every selection must name a fixed ref or an existing occurrence.
 func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 	p := baseline(r)
-	var dest string
+	var dest, portable string
 	if len(args) >= 2 && args[0] == "--from" {
 		var err error
 		p, err = readPlan(r, args[1])
@@ -49,6 +49,7 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		}
 		args = args[2:]
 	}
+	first := len(p.Edits)
 	for len(args) > 0 {
 		if len(args) < 2 {
 			return nil, fmt.Errorf("plan requires option and value pairs")
@@ -62,6 +63,22 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		case "--out":
 			dest = arg
 			continue
+		case "--portable":
+			if portable != "" || len(p.Edits) > 0 {
+				return nil, fmt.Errorf("--portable requires a single published version")
+			}
+			var err error
+			p.Edits, err = portablePlan(r, v, arg)
+			if err != nil {
+				return nil, err
+			}
+			portable = arg
+			continue
+		case "--move", "--relocate":
+			if err := planMove(&p, v.Root, op, arg); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		at, value, has := strings.Cut(arg, "=")
 		name := ""
@@ -69,7 +86,7 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		case "--slot", "--remove":
 			name = path.Base(at)
 			at = path.Dir(at)
-		case "--copy", "--file", "--delete":
+		case "--copy", "--file", "--delete", "--target", "--untarget", "--link", "--unlink":
 			at, name, _ = strings.Cut(at, ":")
 		}
 		owner, err := v.Root.Find(at)
@@ -78,6 +95,31 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		}
 		e := model.Edit{At: at, From: owner.Ref}
 		switch op {
+		case "--target", "--untarget":
+			if !model.ValidID(name) || name == "self" || has != (op == "--target") {
+				return nil, fmt.Errorf("expected --target OWNER:NAME=SLOT or --untarget OWNER:NAME")
+			}
+			e.Target = &model.Delta[model.Target]{}
+			if i := slices.IndexFunc(owner.Targets, func(t model.Target) bool { return t.Name == name }); i >= 0 {
+				e.Target.Before = &owner.Targets[i]
+			}
+			if has {
+				if _, err := model.SplitSlot(value); err != nil {
+					return nil, err
+				}
+				e.Target.After = &model.Target{Name: name, Slot: value}
+			}
+		case "--link", "--unlink":
+			if name == "" || has != (op == "--link") {
+				return nil, fmt.Errorf("expected --link OWNER:NEED=GIVE or --unlink OWNER:NEED")
+			}
+			e.Link = &model.Delta[model.Link]{}
+			if i := slices.IndexFunc(owner.Links, func(l model.Link) bool { return l.Need == name }); i >= 0 {
+				e.Link.Before = &owner.Links[i]
+			}
+			if has {
+				e.Link.After = &model.Link{Need: name, Give: value}
+			}
 		case "--select", "--replace", "--slot":
 			if !strings.Contains(value, "@") {
 				node, err := v.Root.Find(value)
@@ -151,8 +193,15 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		}
 		p.Edits = append(p.Edits, e)
 	}
-	if _, _, err := r.Rebuild(p, r.Actor); err != nil {
+	if err := projectPlanFiles(r, v, p, first); err != nil {
 		return nil, err
+	}
+	root, _, err := r.Rebuild(p, r.Actor)
+	if err != nil {
+		return nil, err
+	}
+	if portable != "" && root != portable {
+		return nil, fmt.Errorf("portable proposal cannot reproduce %s with these edits", portable)
 	}
 	if dest == "" {
 		return p, nil
@@ -165,6 +214,55 @@ func makePlan(r *store.Repo, v emit.View, args []string) (any, error) {
 		return nil, err
 	}
 	return result{"file": dest, "edits": len(p.Edits), "base": p.Base}, nil
+}
+
+// New --file inputs use the proposed placement regardless of flag order.
+// Existing proposal bytes already use storage names. For a coupled change
+// expand the layout in memory only, without running any partial program.
+func projectPlanFiles(r *store.Repo, v emit.View, p model.Proposal, first int) error {
+	var pending []model.Edit
+	for _, e := range p.Edits[first:] {
+		if f := e.File; f != nil && f.Data != nil && strings.HasSuffix(f.Name, ".go") {
+			pending = append(pending, e)
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	layout := p
+	layout.Edits = nil
+	for _, e := range p.Edits {
+		if e.File == nil || e.At == "." && e.File.Name == "go.mod" {
+			layout.Edits = append(layout.Edits, e)
+		}
+	}
+	if len(layout.Edits) > 0 {
+		root, _, err := r.Rebuild(layout, r.Actor)
+		if err != nil {
+			return err
+		}
+		v.Root, err = emit.Connected(r.DB, root)
+		if err != nil {
+			return err
+		}
+		v.Module, _, err = emit.Module(v.Root.Files["go.mod"])
+		if err != nil {
+			return err
+		}
+	}
+	for _, e := range pending {
+		owner, err := v.Root.Find(e.At)
+		if err != nil {
+			return err
+		}
+		f := e.File
+		data, err := v.StoreFile(owner, f.Name, *f.Data)
+		if err != nil {
+			return err
+		}
+		f.Data = &data
+	}
+	return nil
 }
 
 func changePlan(r *store.Repo, old emit.View, args []string) (any, error) {

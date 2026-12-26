@@ -43,14 +43,14 @@ func (v Reading) Check(db model.Catalog) error {
 
 func (r *Repo) checkOwner() error {
 	if len(r.State.History) == 0 {
-		return fmt.Errorf("initialize or open a project before transfer")
+		return fmt.Errorf("initialize or open a project first")
 	}
 	if r.State.Pending != nil {
-		return fmt.Errorf("finish be recover before transfer")
+		return fmt.Errorf("finish be recover first")
 	}
 	if t := r.State.Team; t != nil {
 		if r.Actor == "" || r.Actor != t.Owner {
-			return fmt.Errorf("transfer requires the current owner")
+			return fmt.Errorf("operation requires the current owner")
 		}
 		if err := r.recheckIdentity(); err != nil {
 			return err
@@ -59,8 +59,9 @@ func (r *Repo) checkOwner() error {
 	return nil
 }
 
-// ReadConsistent holds the writer lock and passes a detached, committed
-// state to an owner-authorized reader. External files still need a recheck.
+// ReadConsistent holds the writer lock and exposes a read-only snapshot of
+// committed repository metadata to the owner. The checkout is separate:
+// callers repairing missing files must recheck inputs and create exclusively.
 func (r *Repo) ReadConsistent(read func(Reading) error) error {
 	return r.exclusive(func() error {
 		if err := r.checkOwner(); err != nil {

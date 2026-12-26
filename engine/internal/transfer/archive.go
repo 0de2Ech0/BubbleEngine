@@ -23,6 +23,7 @@ const archiveKind = "be/private-archive"
 // the private file contents. A restore makes no local test assertion.
 type ArchiveReport struct {
 	Root            string          `json:"root"`
+	Projection      emit.Projection `json:"projection"`
 	SHA256          string          `json:"sha256"`
 	Bytes           int64           `json:"bytes"`
 	Trust           string          `json:"trust"`
@@ -44,6 +45,7 @@ type chainStep struct {
 
 type archiveManifest struct {
 	origin
+	Projection emit.Projection           `json:"projection,omitempty"`
 	Managed    bool                      `json:"managed"`
 	Published  map[string]string         `json:"published"`
 	History    []chainStep               `json:"history"`
@@ -53,6 +55,21 @@ type archiveManifest struct {
 	Records    int                       `json:"records"`
 	Metadata   []provenance.FileRecord   `json:"metadata"`
 	Unfinished []string                  `json:"unfinished,omitempty"`
+}
+
+// Two unmarked v1 writers shared the same release string. A generated
+// document selects the adjacent layout, never a handwritten name. This
+// only chooses a renderer: the entire inventory must still match exactly.
+func (m archiveManifest) layout() emit.Projection {
+	if m.Projection != "" {
+		return m.Projection
+	}
+	for _, f := range m.Export {
+		if f.Class == "generated" && strings.HasSuffix(f.Path, "_doc.md") {
+			return emit.AdjacentDocs
+		}
+	}
+	return emit.NativeOnly
 }
 
 type archive struct {
@@ -89,8 +106,9 @@ func checkLedger(s store.State, db model.Catalog) ([]chainStep, error) {
 	return steps, nil
 }
 
-func (a *archive) inventory(source origin) (archiveManifest, error) {
-	m := archiveManifest{origin: source, Published: a.State.Published, Managed: a.State.Team != nil}
+func (a *archive) inventory() (archiveManifest, error) {
+	source := a.Manifest.origin
+	m := archiveManifest{origin: source, Projection: a.Manifest.Projection, Published: a.State.Published, Managed: a.State.Team != nil}
 	if err := source.check(); err != nil {
 		return m, err
 	}
@@ -107,7 +125,7 @@ func (a *archive) inventory(source origin) (archiveManifest, error) {
 	if err = a.metadata(&m); err != nil {
 		return m, err
 	}
-	v, err := emit.RenderFor(a.Objects, a.State.Root, source.Platform)
+	v, err := a.Manifest.layout().RenderFor(a.Objects, a.State.Root, source.Platform)
 	if err != nil {
 		return m, fmt.Errorf("rebuild source export: %w", err)
 	}

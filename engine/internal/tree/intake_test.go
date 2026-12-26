@@ -2,6 +2,7 @@ package tree
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -44,11 +45,39 @@ func TestGoIntakeKeepsBytesAndRequiresExplicitPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var receipt struct {
+		Generated map[string]struct{ Slot, SHA256 string }
+	}
+	if err := json.Unmarshal(model.Encode(added), &receipt); err != nil || len(receipt.Generated) != 3 {
+		t.Fatalf("preview must disclose three generated paths: %s, %v", model.Encode(added), err)
+	}
+	for name, slot := range map[string]string{"books_doc.md": ".", "root_doc.md": "root", "api-v2/api_v2_doc.md": "api_v2"} {
+		item := receipt.Generated[name]
+		if item.Slot != slot || item.SHA256 != Fingerprint(v, name) || added.Files[name] != "" {
+			t.Errorf("wrong intake projection for %s: %+v", name, item)
+		}
+	}
+	unconfirmed := added
+	unconfirmed.Digest = ""
+	if model.Digest(model.Encode(unconfirmed)) != added.Digest {
+		t.Fatal("confirmation does not cover the complete preview")
+	}
+	unconfirmed.Generated = nil
+	if model.Digest(model.Encode(unconfirmed)) == added.Digest {
+		t.Fatal("accepted a preview without generated paths")
+	}
 	if got := v.Files["api-v2/data/item.txt"]; got.Owner != "api_v2" || string(got.Data) != "sku" {
 		t.Fatal(got)
 	}
 	if !bytes.Equal(v.Files["books.go"].Data, b.Files["books.go"]) {
 		t.Fatal("changed line endings")
+	}
+	// A completed import installs generated metadata alongside the original inputs.
+	for _, name := range []string{"books_doc.md", "root_doc.md", "api-v2/api_v2_doc.md"} {
+		if !v.Files[name].Generated {
+			t.Fatalf("missing generated %s", name)
+		}
+		editFile(t, dir, name, v.Files[name].Data)
 	}
 	draft, err := ReadTree(dir, v, ".", db)
 	if err != nil || draft.Ref != added.Root || len(draft.Changed) != 0 {
@@ -77,7 +106,7 @@ func TestGoIntakeRejectsUnsupportedInputs(t *testing.T) {
 }
 
 func TestStandalonePackageRetainsIdentityWhenNested(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	child := model.Bubble{ID: "calculator", Go: "calc", Files: map[string][]byte{
 		"go.mod":  []byte("module example.org/calc\n\ngo 1.27.5\n"),
 		"calc.go": []byte("package calc\nfunc Double(n int)int{return n*2}\n"),

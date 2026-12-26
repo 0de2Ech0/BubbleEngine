@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -23,6 +24,7 @@ type universe struct {
 	view     View
 	packages map[string]*types.Package
 	sources  map[string][]string
+	nominal  map[string]string
 }
 
 func (u *universe) Import(name string) (*types.Package, error) {
@@ -103,13 +105,18 @@ func resolved(t types.Type) bool {
 	return false
 }
 
-func (u *universe) same(at string, a, b boundary.Port) error {
+func (u *universe) same(at string, a, b boundary.Port, provider *graph.Position) error {
 	if gosyntax.Key(a) == gosyntax.Key(b) {
 		return nil
 	}
 	mismatch := fmt.Sprintf("%s: signature %s differs from %s", at, gosyntax.Key(a), gosyntax.Key(b))
 	left, e1 := u.signatureType(nil, a)
-	right, e2 := u.signatureType(nil, b)
+	// A native offer spells its own named types without an import.
+	// Use the actual declaration in this view, never the caller's wrapper.
+	if b.Dir != "give" {
+		provider = nil
+	}
+	right, e2 := u.signatureType(provider, b)
 	if e1 != nil || e2 != nil {
 		return fmt.Errorf("%s: %w", mismatch, errors.Join(e1, e2))
 	}
@@ -125,9 +132,9 @@ func (u *universe) same(at string, a, b boundary.Port) error {
 func (v View) checkLinks() error {
 	u := universe{view: v}
 	return v.Walk(func(p *graph.Position) error {
-		for _, port := range p.Ports {
+		for _, port := range p.Interface() {
 			if target := p.Routes[port.ID]; target.At != nil {
-				if err := u.same(p.Path+"."+port.ID+" -> "+target.At.Path+"."+target.Port.ID, port, target.Port); err != nil {
+				if err := u.same(p.Path+"."+port.ID+" -> "+target.At.Path+"."+target.Port.ID, port, target.Port, target.At); err != nil {
 					return err
 				}
 			}
@@ -136,8 +143,62 @@ func (v View) checkLinks() error {
 	})
 }
 
+// A rename is unambiguous only when both previous paths disappear from
+// the opposite tree and the provider occurs exactly once on each side.
+func singlePlacement(root, provider *graph.Position, other string) bool {
+	if _, err := root.Find(other); err == nil {
+		return false
+	}
+	count := 0
+	_ = root.Walk(func(p *graph.Position) error {
+		if p.Ref == provider.Ref {
+			count++
+		}
+		return nil
+	})
+	return count == 1
+}
+
+// Keep the logical name and immutable type provider together across
+// placements. Never collapse two occurrences of a shared package.
+func alignPackages(left, right *universe, a, b *graph.Position) {
+	left.nominal, right.nominal = nil, nil
+	if a.Packages == nil || b.Packages == nil {
+		return
+	}
+	for name, src := range a.Packages.ByName {
+		dst := b.Packages.ByName[name]
+		if dst == nil || src.Ref != dst.Ref {
+			continue
+		}
+		if src.Path != dst.Path && (!singlePlacement(left.view.Root, src, dst.Path) || !singlePlacement(right.view.Root, dst, src.Path)) {
+			continue
+		}
+		before, after := path.Join(left.view.Module, src.Dir), path.Join(right.view.Module, dst.Dir)
+		if before == after {
+			continue
+		}
+		if left.nominal == nil {
+			left.nominal = map[string]string{}
+			right.nominal = map[string]string{}
+		}
+		left.nominal[before] = logical + name
+		right.nominal[after] = logical + name
+	}
+}
+
 // A public but currently unwired offer still has a consumer promise.
-func CheckTransition(old, next View, selected map[string]string) error {
+func CheckTransition(old, next View, selected map[string]string, edits ...model.Edit) error {
+	for _, e := range edits {
+		if e.PortPaths == nil {
+			continue
+		}
+		a, err := old.Root.Find(e.At)
+		b, other := next.Root.Find(e.At)
+		if err != nil || other != nil || !bytes.Equal(model.Encode(a.Interface()), model.Encode(b.Interface())) {
+			return fmt.Errorf("%s: portPaths must preserve the entire native interface", e.At)
+		}
+	}
 	original, incoming := universe{view: old}, universe{view: next}
 	for _, at := range model.Keys(selected) {
 		before, err := old.Root.Find(at)
@@ -148,7 +209,8 @@ func CheckTransition(old, next View, selected map[string]string) error {
 		if err != nil {
 			continue
 		}
-		for _, a := range before.Ports {
+		alignPackages(&original, &incoming, before, after)
+		for _, a := range before.Interface() {
 			if b, err := after.Endpoint("self." + a.ID); err == nil {
 				if len(a.Imports)+len(b.Port.Imports) == 0 && gosyntax.Key(a) == gosyntax.Key(b.Port) {
 					continue
@@ -171,7 +233,7 @@ func CheckTransition(old, next View, selected map[string]string) error {
 // same spelling have different objects. The generated caller is intentional.
 func preventBypass(p *graph.Position, set *token.FileSet, files []*ast.File) error {
 	protected := map[string]string{}
-	for _, port := range p.Ports {
+	for _, port := range p.Interface() {
 		for _, h := range p.Hooks {
 			if port.Impl != "" && h.Timing == "run" && strings.HasSuffix(h.Target, "."+port.ID) {
 				protected[port.Impl] = port.ID

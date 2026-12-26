@@ -78,7 +78,7 @@ func TestParserCanReadOutsideTheVerifiedFiles(t *testing.T) {
 }
 
 func TestHotPlanAndForcedRecheck(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, err := emit.Render(db, root)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestHotPlanAndForcedRecheck(t *testing.T) {
 }
 
 func TestCancelledPlanCannotIssueAnyEvidence(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, err := emit.Render(db, root)
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestCancelledPlanCannotIssueAnyEvidence(t *testing.T) {
 }
 
 func TestExternalOnlyDoesNotApproveInternalClaims(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	b := db[root]
 	ship := db[b.Slots[0].Ref]
 	rule := model.Binding{ID: "price", Timing: "test", Check: "equal/1", Target: "self.Quote", Share: true}

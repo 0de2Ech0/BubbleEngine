@@ -63,6 +63,9 @@ func (u *universe) signatureType(p *graph.Position, q boundary.Port) (*types.Sig
 type vocabulary struct {
 	pending map[string]*types.Named
 	unknown string
+	// Only a transition between two proven placements uses these names.
+	// Public Go surfaces always report the actual package paths.
+	nominal map[string]string
 }
 
 func (v *vocabulary) spell(t types.Type) string {
@@ -79,7 +82,11 @@ func (v *vocabulary) spell(t types.Type) string {
 		if x.TypeArgs().Len() != 0 {
 			break
 		}
-		key := strconv.Quote(obj.Pkg().Path()) + "." + obj.Name()
+		pkg := obj.Pkg().Path()
+		if name := v.nominal[pkg]; name != "" {
+			pkg = name
+		}
+		key := strconv.Quote(pkg) + "." + obj.Name()
 		v.pending[key] = x
 		return key
 	case *types.Pointer:
@@ -169,7 +176,7 @@ func (u *universe) identity(p *graph.Position, q boundary.Port) (string, *vocabu
 	if err != nil {
 		return "", nil, err
 	}
-	v := &vocabulary{pending: map[string]*types.Named{}}
+	v := &vocabulary{pending: map[string]*types.Named{}, nominal: u.nominal}
 	id := v.spell(sig)
 	if v.unknown != "" {
 		return "", nil, fmt.Errorf("%s: %s", gosyntax.Key(q), v.unknown)
@@ -182,7 +189,7 @@ func Interfaces(v View) map[string]map[string]API {
 	out := map[string]map[string]API{}
 	_ = v.Root.Walk(func(p *graph.Position) error {
 		ports := map[string]API{}
-		for _, q := range p.Ports {
+		for _, q := range p.Interface() {
 			a := API{Direction: q.Dir}
 			id, voc, err := u.identity(p, q)
 			if err != nil {

@@ -14,11 +14,13 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            options: '--template-cycle'
             rates: '--dual'
+            tool: '../be-check/bin/be'
+            evidence: '--refusals ../be-refusals'
           - os: windows-latest
-            options: ''
             rates: ''
+            tool: '../be-check/bin/be.exe'
+            evidence: ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -42,12 +44,14 @@ jobs:
           GOTOOLCHAIN: local
           CGO_ENABLED: '0'
           GOTELEMETRY: 'off'
-        run: python -B -X utf8 examples/check.py ../be-check ${{ matrix.options }}
+        run: python -B -X utf8 ci/check.py ../be-check
       - name: Check the Python tariff, native export and rollback
-        run: python -B -X utf8 examples/python_rates/run.py ../be-rates ${{ matrix.rates }}
+        run: python -B -X utf8 examples/scripts/python_rates/run.py ../be-rates --be ${{ matrix.tool }} ${{ matrix.rates }}
       - name: Check rejected tariff replacements
         if: runner.os == 'Linux'
-        run: python -B -X utf8 examples/python_rates/refusals.py ../be-refusals --be ../be-rates/be
+        run: python -B -X utf8 examples/scripts/python_rates/refusals.py ../be-refusals --be ${{ matrix.tool }}
+      - name: Check stable protocols against the same executable
+        run: python -B -X utf8 ci/conformance/run.py ../be-conformance --be ${{ matrix.tool }} --rates ../be-rates ${{ matrix.evidence }}
       - name: Check for unexpected edits
         shell: bash
         run: |

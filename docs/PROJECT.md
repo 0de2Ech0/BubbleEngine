@@ -26,7 +26,7 @@ Developers rewrote the Go engine and command-line tools and built Atlas, Guard, 
 
 For credit corrections, follow the [contribution guide](../CONTRIBUTING.md) and identify the file or version. Citation is voluntary. If you cite the software, include its name and the version you used. See [NOTICE](../NOTICE) and the [third-party notices](../THIRD_PARTY_NOTICES.md) for attributions.
 
-During development toward 0.7, Codex also implemented and tested the first-use exercise, Atlas guides and offline transfers. Gemini Neon reviewed Atlas and offline transfer code and answered [handoff questions](交接对照.md) about the engine and sample projects. These sessions were read-only.
+During development toward 0.7, Codex also implemented and tested the first-use exercise, Atlas guides and offline transfers. Gemini Neon reviewed Atlas and offline transfer code and answered handoff questions about the engine and sample projects. These sessions were read-only.
 
 ### Prior work
 
@@ -65,7 +65,7 @@ Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) 发起了 BubbleEngine 项
 
 如需更正署名，请按[参与说明](../CONTRIBUTING.md)指出相关文件或版本。引用软件完全自愿，建议写明项目名和所用版本。材料来源及随附声明见 [NOTICE](../NOTICE) 与[第三方说明](../THIRD_PARTY_NOTICES.md)。
 
-在面向 0.7 的开发中，Codex 还参与实现和测试了入门练习、Atlas 指南和离线交换。Gemini Neon 在只读条件下审阅了 Atlas 和离线交换代码，并回答了与引擎和示例有关的[交接问题](交接对照.md)。
+在面向 0.7 的开发中，Codex 还参与实现和测试了入门练习、Atlas 指南和离线交换。Gemini Neon 在只读条件下审阅了 Atlas 和离线交换代码，并回答了与引擎和示例有关的交接问题。
 
 ### 技术先例
 

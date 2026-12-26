@@ -11,7 +11,7 @@ import (
 )
 
 func TestPublishDoesNotMoveTheProject(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	dir := t.TempDir()
 	r := NewRepo(dir)
 	r.DB = db
@@ -48,7 +48,7 @@ func TestPublishDoesNotMoveTheProject(t *testing.T) {
 
 func TestStaleWriterCannotChangeRoot(t *testing.T) {
 	dir := t.TempDir()
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	v, _ := emit.Render(db, root)
 	a, b := NewRepo(dir), NewRepo(dir)
 	a.DB, b.DB = db, db

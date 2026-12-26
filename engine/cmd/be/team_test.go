@@ -10,7 +10,7 @@ import (
 
 func managedProject(t *testing.T) (string, string, string) {
 	t.Helper()
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	r, _ := initShop(t, db, root)
 	dir := r.Dir
 	keys := t.TempDir()

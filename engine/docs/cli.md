@@ -9,20 +9,21 @@
 | 查看程序 | `be version`、`be help` | 程序摘要、编译平台、快照格式和命令列表 |
 | 迁移完整工作库 | `be backup --preview`、`be backup 新文件` | [私有归档](rebuild.md#迁移私有工作库)的范围、未完成提案、字节数、SHA-256 |
 | 检查和恢复归档 | `be archive 文件`、`be restore 文件 新目录 --sha256 摘要` | 从独立可信渠道取得摘要。恢复后按本机策略重新验证 |
+| 补齐旧库的生成文档 | `be repair-docs --preview`、`be repair-docs --expect 摘要` | [核对缺失路径与归属](rebuild.md#补齐生成文档)。受管库限所有者操作 |
 | 报告接收端已有对象 | `be baseline 新文件 --have 完整引用` | 可重复 `--have`，也可单选 `--all` 或 `--empty` |
 | 逐项预览交付 | `be bundle 基线 --target 完整根 --history 起:止 --allow 完整引用` | [离线增量](rebuild.md#向另一已有库交付)的允许范围、依赖、来源、字节数。可省略历史范围 |
 | 写出包 | 上一行加 `--out 新文件 --confirm 预览确认值` | 核对完整包摘要与来源库编号 |
 | 预览入库 | `be receive 基线 增量包 --from 来源库编号 --sha256 摘要` | 分别核对可信来源、内容一致性、复用、新增、分叉与可选根 |
 | 确认入库 | 上一行加 `--confirm 接收确认值`，再看 `be deliveries` | 来源记录与本地历史分列。选版另用 `adopt` |
-| 建立项目 | `be init ../sample/bubble.json` | 在空目录验证、选中并展开根 |
-| 接入既有 Go 工程 | `be import ../source --id shop --preview` | 核对 `packages`、`excluded`、文件指纹和 `digest` |
+| 建立项目 | `be init <仓库根目录>/examples/projects/shipping/bubble.json` | 在空目录验证、选中并展开根 |
+| 接入既有 Go 工程 | `be import ../source --id shop --preview` | 核对 `packages`、`excluded`、来源指纹 `files` 和新增路径 `generated`。每个生成项列出 `slot` 与 `sha256`，都计入 `digest` |
 | 确认接入 | `be import ../source --id shop --expect 摘要` | 同样输入重读。可在另一个空目录或原项目内操作，首次建议用副本 |
 | 查看位置 | `be inspect north`、`be releases shipping` | 固定版本、实际连线、内外部挂载、使用位置与发布批次 |
 | 查看工作树 | `be status --files`、`be where north/shipping.go` | 修改、缺失、被改动的生成段、未受管路径及文件归属 |
 | 预览草稿 | `be read north`、`be test --draft north` | 限定读入一个位置，其余使用已选版。测试范围默认整个项目 |
 | 单独发布 | `be publish north` | 返回 `ref`。组合实现加 `--tree` 才读其子树 |
 | 明确增加文件 | `be publish north --add north:notes.md` | 文件名相对归属位置，可多次指定。缺少受管文件会拒绝 |
-| 更换架构实现 | `be publish north --from ../sample/composite.json` | 先用 `be test --draft north --from ../sample/composite.json` 核实新实现。发布也可用 `--snapshot 文件` |
+| 更换架构实现 | `be publish north --from <仓库根目录>/examples/projects/shipping/composite.json` | 先用 `be test --draft north --from <仓库根目录>/examples/projects/shipping/composite.json` 核实新实现。发布也可用 `--snapshot 文件` |
 | 联合采用 | `be adopt cart=完整引用 price=完整引用` | 每个位置一次，禁止祖先和后代重叠，整个候选共同生效 |
 | 回退 | `be adopt north=旧的完整引用` | 用当前使用方要求验证历史实现。`be adopt .=旧根引用` 会列出整棵旧架构各位置将失去的外部要求并拒绝切换 |
 | 引入独立项目 | `be mount tax ../tax.bubble` | 组合根需要空闲的位置名。接入范围见[支持表](checks.md) |
@@ -94,6 +95,45 @@ be change ../complete.json --preview
 已有架构监督的撤回、替换或筛选条件变化还需单独确认。先核对 `withdrawals` 和 `withdrawDigest`。确认时给对应正式命令增加 `--withdraw DIGEST`。受管项目由当前所有者复核时确认。变更基线后重新预览，不沿用旧摘要。`published/1` 等规则仍按当前选择裁决。
 
 `be view --out ../current.json` 输出固定选择的只读视图。可选 `--plan FILE`、`--from REF --to REF`。无工作库时用 `be view --snapshot NEW --before OLD --out ../diff.json`，不假定存在任何历史测试证据。Atlas 可读取视图生成离线页和本地评阅摘要。Guard 从视图生成与手工同格式的提案。验证、发布、采用、回退均无需安装这两个程序。
+
+## 移动已有组件
+
+引擎快照已封装。用支持 `targets` 的本版 BE 在独立目录打开快照后，可以只读预览一次重排。提案文件和视图都放在工作库之外。
+
+```text
+be plan --move selection=internal/selection --move repository=internal/repository --move boundary=internal/types --out ../move.json
+be view --plan ../move.json --out ../move-view.json
+be change ../move.json --preview
+```
+
+检查 `changes` 中的 `beforeDir` 和 `afterDir`、`writes`、`publicChanges`、`architecture`、`claims` 与 `forecast`。上例应只有根更换引用。外部 Go 调用者可能需要更新导入。确认可接受后再按上一节用 `--confirm` 或 `--stage` 提交整个提案。预览期间工作树保持原样。
+
+| 提案选项 | 含义 |
+| --- | --- |
+| `--move SLOT=DIR` | 只改物理目录。`DIR` 相对于直接父级，`.` 表示与父级同目录。禁止两个当前生效的 Go 包占用同一目录 |
+| `--relocate OLD=NEW[:DIR]` | 把固定引用放进已有组合下的新位置。省略目录会保留原 `dir` 声明，原来使用默认目录时随新位置名变化。同步更新覆盖该位置的目标和同父级的直接连线 |
+| `--target OWNER:NAME=SLOT`、`--untarget OWNER:NAME` | 在 `OWNER` 的名字表中声明、更换或移除一个目标。右侧位置相对于 `OWNER`。首次声明会开启独立作用域 |
+| `--link OWNER:NEED=GIVE`、`--unlink OWNER:NEED` | 按需求端编辑父级连线。例如 `--link .:south.Rate=low.Rate` |
+
+跨父级移入、移出时要显式处理两侧接线和使用方的挂载。移动不能把已有目标带出其声明范围。编辑都以原选择为基线。`--file` 的新 Go 文件使用提案完成后的原生导入，可以和 `--target`、`--move` 在同一提案中使用。`--from` 已载入的提案文件内容保留其存储表示。重复版本的去向有歧义时，视图保留新增与删除两条记录。未改位置名的目录调整始终按该位置对比。
+
+## 把原有项目封装一次
+
+接入未受管的 Go 工程时使用 `be import ../src --id shop --portable --preview`，核对后以相同参数把 `--preview` 换成 `--expect DIGEST`。不带 `--portable` 的接入仍使用原有表示。
+
+原有工作库先保留快照、核对 `be status --files`。下列命令以已选根为输入，未采用的工作文件不会混进转换。`REF` 是发布返回的完整引用。
+
+```text
+be test --draft . --portable
+be publish . --portable --preview
+be publish . --portable
+be plan --portable REF --out ../pack.json
+be change ../pack.json --preview
+```
+
+提案必须精确重建发布结果。转换外部观察器时，提案会列出使用方的挂载更新。类型端口的 `portPaths` 只允许解析后整个接口保持一致的写法变化。架构规则或筛选参数换版时要逐条比较新旧实际目标，再按上文处理额外的 `--withdraw` 确认。仅在没有这些联动要求时才可直接预览 `be adopt .=REF --preview`。有评审要求的项目沿用原授权和独立复核。
+
+用 `be plan --portable OLD_REF --out ../back.json` 可以对精确对应的两个已发布根作反向转换。后续另有开发时，先核对回退目标和影响，不会自动猜测应当抛弃哪些改动。参见[恢复说明](rebuild.md#封装前后如何交接)。
 
 ## 从个人工程进入受管协作
 

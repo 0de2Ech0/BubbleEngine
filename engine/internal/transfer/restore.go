@@ -33,7 +33,8 @@ func Backup(repo *store.Repo, file, version string) (ArchiveReport, error) {
 		if err != nil {
 			return err
 		}
-		a := archive{State: r.State, Objects: db, workspaceFiles: work}
+		a := archive{State: r.State, Objects: db, workspaceFiles: work,
+			Manifest: archiveManifest{origin: src, Projection: emit.Current}}
 		if t := a.State.Team; t != nil {
 			old := *t
 			old.Members = maps.Clone(t.Members)
@@ -43,7 +44,7 @@ func Backup(repo *store.Repo, file, version string) (ArchiveReport, error) {
 			}
 			a.State.Team = &old
 		}
-		if a.Manifest, err = a.inventory(src); err != nil {
+		if a.Manifest, err = a.inventory(); err != nil {
 			return err
 		}
 		data := pack(archiveKind, a)
@@ -70,7 +71,7 @@ func Backup(repo *store.Repo, file, version string) (ArchiveReport, error) {
 				return err
 			}
 		}
-		report = ArchiveReport{Root: a.State.Root, Manifest: a.Manifest, Bytes: int64(len(data)), SHA256: model.Digest(data), Trust: "local", Host: emit.Host, Preview: file == ""}
+		report = ArchiveReport{Root: a.State.Root, Projection: a.Manifest.layout(), Manifest: a.Manifest, Bytes: int64(len(data)), SHA256: model.Digest(data), Trust: "local", Host: emit.Host, Preview: file == ""}
 		return nil
 	})
 	return report, err
@@ -83,19 +84,19 @@ func inspectArchive(file, pin string) (archive, ArchiveReport, error) {
 	if err != nil {
 		return a, report, err
 	}
-	actual, err := a.inventory(a.Manifest.origin)
+	actual, err := a.inventory()
 	if err != nil {
 		return a, report, err
 	}
 	if !bytes.Equal(model.Encode(actual), model.Encode(a.Manifest)) {
 		return a, report, fmt.Errorf("archive manifest does not match data")
 	}
-	report = ArchiveReport{Root: a.State.Root, Manifest: actual, Bytes: int64(len(data)), SHA256: model.Digest(data), Trust: "unpinned", Host: emit.Host, Preview: true}
+	report = ArchiveReport{Root: a.State.Root, Projection: actual.layout(), Manifest: actual, Bytes: int64(len(data)), SHA256: model.Digest(data), Trust: "unpinned", Host: emit.Host, Preview: true}
 	if pin != "" {
 		report.Trust = "pinned"
 	}
 	if actual.Platform != emit.Host {
-		view, err := emit.Render(a.Objects, a.State.Root)
+		view, err := report.Projection.RenderFor(a.Objects, a.State.Root, emit.Host)
 		if err != nil {
 			return a, report, fmt.Errorf("local export: %w", err)
 		}
@@ -337,7 +338,7 @@ func (a *archive) readBack(dir, profile string) error {
 		if !bytes.Equal(model.Encode(files), model.Encode(original)) {
 			return fmt.Errorf("restored files or historical records differ")
 		}
-		view, err := emit.RenderFor(db, live.State.Root, a.Manifest.Platform)
+		view, err := a.Manifest.layout().RenderFor(db, live.State.Root, a.Manifest.Platform)
 		if err != nil {
 			return err
 		}

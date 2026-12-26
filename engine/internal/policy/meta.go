@@ -67,7 +67,7 @@ func (v *Plan) checker(db model.Catalog, ref string) (*graph.Position, error) {
 				return fmt.Errorf("%s: no external type imports in verification closure", p.Path)
 			}
 		}
-		if len(p.Bindings)+len(p.Assertions) > 0 {
+		if len(p.Bindings)+len(p.Assertions)+len(p.Targets) > 0 {
 			return fmt.Errorf("%s: recursive verification duties are forbidden", p.Path)
 		}
 		calls, err := gosyntax.CheckerCalls(p.Files, p.Read)

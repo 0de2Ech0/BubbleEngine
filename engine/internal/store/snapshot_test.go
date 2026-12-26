@@ -13,7 +13,7 @@ import (
 )
 
 func TestSnapshotIsOnlyTheReachableClosure(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	unused := db.Put(model.Bubble{ID: "private", Doc: "not for this release"})
 	arc, err := SnapshotOf(db, root)
 	if err != nil {

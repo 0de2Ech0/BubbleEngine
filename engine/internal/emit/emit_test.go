@@ -8,7 +8,7 @@ import (
 )
 
 func TestNativeCallsKnowTheirOrigin(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	view, err := Render(db, root)
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestNativeCallsKnowTheirOrigin(t *testing.T) {
 }
 
 func TestBadSourceRetainsPosition(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	shop := db[root]
 	fee := db[shop.Slots[0].Ref]
 	fee.Files = map[string][]byte{"fee.go": []byte("package shipping\nfunc quote(n int)(bool,error){return false,nil}\n")}
@@ -46,7 +46,7 @@ func TestFileAndDirectoryAliasesAreRejectedBeforeBuilding(t *testing.T) {
 		{"docs/Σ.txt", "docs/ς.txt"},
 		{"north", "north/rule.txt"},
 	} {
-		db, root := fixture.NativeShop()
+		db, root := fixture.NativeMinimal()
 		app := db[root]
 		for _, name := range names {
 			app.Files[name] = []byte("rate")
@@ -59,7 +59,7 @@ func TestFileAndDirectoryAliasesAreRejectedBeforeBuilding(t *testing.T) {
 
 func TestAssetCannotDeclareInactiveOrNestedPortImplementations(t *testing.T) {
 	for _, name := range []string{"_ignored.go", ".hidden.go", "testdata/fee.go", "lib/fee.go"} {
-		db, root := fixture.NativeShop()
+		db, root := fixture.NativeMinimal()
 		shop := db[root]
 		fee := db[shop.Slots[0].Ref]
 		fee.Files = map[string][]byte{name: fee.Files["fee.go"]}
@@ -72,7 +72,7 @@ func TestAssetCannotDeclareInactiveOrNestedPortImplementations(t *testing.T) {
 }
 
 func TestInactivePlatformDoesNotSatisfyFixedPort(t *testing.T) {
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	shop := db[root]
 	fee := db[shop.Slots[0].Ref]
 	fee.Files = map[string][]byte{"fee_js.go": fee.Files["fee.go"], "fee.go": []byte("package shipping\n")}

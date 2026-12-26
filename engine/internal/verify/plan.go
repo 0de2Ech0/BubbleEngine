@@ -22,6 +22,14 @@ type Options struct {
 	Mode  string
 }
 
+// Optional eviction hint from the last successful build. A retention
+// policy can omit it. Only the exact package, input key and raw events
+// can satisfy a check.
+type placement struct {
+	Package string `json:"package"`
+	Version string `json:"version"`
+}
+
 type Plan struct {
 	Report   Verification
 	Env      Environment
@@ -32,19 +40,7 @@ type Plan struct {
 	want     map[string][]string
 	run      []string
 	prior    map[string]*proof
-}
-
-func matches(dir string, targets []string) bool {
-	for _, target := range targets {
-		if target == "./..." {
-			return true
-		}
-		prefix, subtree := strings.CutSuffix(strings.TrimPrefix(target, "./"), "/...")
-		if dir == prefix || subtree && strings.HasPrefix(dir, prefix+"/") {
-			return true
-		}
-	}
-	return false
+	previous map[string]placement
 }
 
 // Prepare separates obligations from impact. An unaffected unit without
@@ -75,6 +71,8 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 	report.CompilerCache = "Go build cache enabled, test result cache disabled (-count=1)"
 	report.Units = map[string]Decision{}
 	plan.buildKey = model.Digest(model.Encode([]string{idx.Build, e.ID, emit.ModuleMode(v), "build"}))
+	whole := slices.Contains(o.Scope, ".")
+	hasPackage := false
 	for _, id := range model.Keys(idx.Units) {
 		unit := idx.Units[id]
 		all, err := requirements(v, idx, id, "all")
@@ -84,6 +82,12 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 		if !selected(unit) {
 			report.NotRun = append(report.NotRun, all...)
 			continue
+		}
+		// A standalone verifier can be the whole project. In a local scope
+		// an auxiliary package cannot substitute for an inactive position.
+		// Count packages before filtering internal or external tests.
+		if whole || !strings.HasPrefix(unit.Owner, "@") {
+			hasPackage = true
 		}
 		wanted := all
 		if o.Mode != "all" {
@@ -105,7 +109,7 @@ func Prepare(v emit.View, idx Index, e Environment, o Options) (*Plan, error) {
 		plan.want[id] = wanted
 		report.Required = append(report.Required, wanted...)
 	}
-	if len(plan.want) == 0 && o.Mode == "all" {
+	if !hasPackage {
 		return nil, fmt.Errorf("no verifiable Go package in %v", o.Scope)
 	}
 	return plan, nil
@@ -123,8 +127,8 @@ func (p *Plan) Decide(held map[string][]byte) []string {
 		retire = append(retire, buildID)
 	}
 	// An earlier build can still name packages missing from the current
-	// selection (e.g. a split component on a backstep). Keep room for
-	// one sibling set on a hit. A fresh build or excess names prunes it.
+	// selection. Allow at most one sibling set on a hit. On a new build
+	// keep only the preceding names of moved, still-pinned packages.
 	if p.options.Mode == "all" && slices.Contains(p.options.Scope, ".") {
 		retire = append(retire, p.obsolete(held)...)
 	}
@@ -182,6 +186,15 @@ func (p *Plan) obsolete(held map[string][]byte) []string {
 	}
 	if p.Report.Build == "reused" && len(missing) <= len(p.idx.Units) {
 		return nil
+	}
+	if len(p.previous) != 0 {
+		keep := map[string]bool{}
+		for id, u := range p.idx.Units {
+			if old, ok := p.previous[u.Owner]; ok && old.Version == u.Version && old.Package != id {
+				keep[old.Package] = true
+			}
+		}
+		missing = slices.DeleteFunc(missing, func(name string) bool { return keep[name] })
 	}
 	return missing
 }

@@ -1,6 +1,7 @@
 package verify
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,6 +23,9 @@ func Changed(a, b *graph.Position) string {
 	}
 	if a.Ref == b.Ref {
 		return ""
+	}
+	if len(a.Slots) == 0 || len(a.Slots) != len(b.Slots) {
+		return "edited"
 	}
 	stripped := func(p *graph.Position) string {
 		asset := p.Bubble
@@ -60,10 +64,37 @@ func Limit(old, next emit.View, idx Index, grant policy.Grant) error {
 		}
 		return check("test", grant.TestBound(), e.TestNeeds)
 	}
+	// A parent may change a child's native imports or generated wires
+	// without editing its version. Compare active projections, including
+	// the probes used by hooks. Unused logical names grant no effects.
+	production, tests := map[string]bool{}, map[string]bool{}
+	for name := range idx.active {
+		a, b := old.Files[name], next.Files[name]
+		if a.Owner == b.Owner && bytes.Equal(a.Data, b.Data) {
+			continue
+		}
+		if strings.HasSuffix(name, "_test.go") {
+			tests[b.Owner] = true
+		} else {
+			production[b.Owner] = true
+		}
+	}
 	return next.Root.Walk(func(p *graph.Position) error {
 		prior, _ := old.Root.Find(p.Path)
 		kind := Changed(prior, p)
 		if kind != "edited" && kind != "added" {
+			for _, h := range p.Hooks {
+				if h.ProbeAt != nil && production[h.ProbeAt.Path] {
+					if h.Timing == "test" {
+						tests[p.Path] = true
+					} else {
+						production[p.Path] = true
+					}
+				}
+			}
+			if prior.Dir != p.Dir || production[p.Path] || tests[p.Path] {
+				return position(p.Path, prior.Dir == p.Dir && !production[p.Path])
+			}
 			return nil
 		}
 		if err := position(p.Path, false); err != nil {

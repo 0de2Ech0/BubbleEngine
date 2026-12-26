@@ -21,7 +21,7 @@ func Facts(v emit.View, idx Index) []model.Fact {
 			implementation = "go"
 		}
 		rows = append(rows, model.Fact{"kind": "position", "at": p.Path, "asset": p.ID, "ref": p.Ref, "implementation": implementation, "declared": p.Effect})
-		for _, port := range p.Ports {
+		for _, port := range p.Interface() {
 			rows = append(rows, model.Fact{"kind": "port", "at": p.Path, "asset": p.ID, "ref": p.Ref, "port": port.ID,
 				"direction": port.Dir, "signature": gosyntax.Key(port), "declared": p.Effect})
 			if to := p.Routes[port.ID]; to.At != nil {

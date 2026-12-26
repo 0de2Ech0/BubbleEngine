@@ -189,7 +189,7 @@ func checkRoute(end graph.Endpoint, action graph.Hook) error {
 }
 
 func checkRuntime(p *graph.Position) error {
-	for _, port := range p.Ports {
+	for _, port := range p.Interface() {
 		if port.Dir != "give" {
 			continue
 		}

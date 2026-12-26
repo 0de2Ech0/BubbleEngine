@@ -13,9 +13,13 @@ import (
 )
 
 func importGo(dir string, args []string) (any, error) {
+	portable := len(args) > 3 && args[3] == "--portable"
+	if portable {
+		args = slices.Delete(slices.Clone(args), 3, 4)
+	}
 	if len(args) < 4 || args[1] != "--id" ||
 		!(args[3] == "--preview" && len(args) == 4 || args[3] == "--expect" && len(args) == 5) {
-		return nil, fmt.Errorf("import SOURCE --id NAME --preview | --expect DIGEST")
+		return nil, fmt.Errorf("import SOURCE --id NAME [--portable] --preview | --expect DIGEST")
 	}
 	source, err := filepath.Abs(args[0])
 	if err != nil {
@@ -51,7 +55,7 @@ func importGo(dir string, args []string) (any, error) {
 			return nil, fmt.Errorf("output inside source")
 		}
 	}
-	plan, err := tree.PreviewGo(source, id, r.DB)
+	plan, err := tree.PreviewImport(source, id, r.DB, portable)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +66,7 @@ func importGo(dir string, args []string) (any, error) {
 		return plan, fmt.Errorf("import plan changed, preview again")
 	}
 	guard(r, func() error {
-		current, err := tree.PreviewGo(source, id, model.Catalog{})
+		current, err := tree.PreviewImport(source, id, model.Catalog{}, portable)
 		if err != nil {
 			return err
 		}
@@ -72,6 +76,47 @@ func importGo(dir string, args []string) (any, error) {
 		return nil
 	})
 	return startProject(r, "import", plan.Root)
+}
+
+// Repair creates only confirmed, missing documents from the current root.
+// No selection, history, authorization or test evidence is written.
+func repairDocs(r *store.Repo, args []string) (any, error) {
+	preview := len(args) == 1 && args[0] == "--preview"
+	if !preview && (len(args) != 2 || args[0] != "--expect" || args[1] == "") {
+		return nil, fmt.Errorf("repair-docs --preview | --expect DIGEST")
+	}
+	var out result
+	err := r.ReadConsistent(func(locked store.Reading) error {
+		v, err := emit.Render(r.DB, locked.State.Root)
+		if err != nil {
+			return err
+		}
+		files, digest, err := tree.MissingDocs(locked.Dir, v, locked.Base)
+		if err != nil {
+			return err
+		}
+		if err := locked.Check(r.DB); err != nil {
+			return err
+		}
+		out = result{"root": locked.State.Root, "generated": files, "digest": digest, "preview": preview}
+		if preview {
+			return nil
+		}
+		if digest != args[1] {
+			return fmt.Errorf("document repair plan changed, preview again")
+		}
+		// WriteTree creates each file exclusively. If interrupted, inspect
+		// the remaining paths and obtain a fresh confirmation.
+		missing := emit.View{Files: map[string]emit.File{}}
+		for name := range files {
+			missing.Files[name] = v.Files[name]
+		}
+		if err := tree.WriteTree(locked.Dir, missing); err != nil {
+			return fmt.Errorf("incomplete document repair, check status --files before retrying: %w", err)
+		}
+		return nil
+	})
+	return out, err
 }
 
 func receive(r *store.Repo, file string) (string, error) {
@@ -99,7 +144,7 @@ func mount(r *store.Repo, old emit.View, c change, name, file string) (any, erro
 		return nil, err
 	}
 	child := r.DB[ref]
-	if child.Go == "" || child.Files["go.mod"] == nil {
+	if child.Go == "" && len(child.Targets) == 0 || child.Files["go.mod"] == nil {
 		return nil, fmt.Errorf("mount requires a standalone Go library project")
 	}
 	b := root.Bubble

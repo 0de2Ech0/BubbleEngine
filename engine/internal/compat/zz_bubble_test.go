@@ -2,7 +2,7 @@
 package compat
 
 import dep3 "example.org/bubbleengine/internal/checks/acceptance_663369fc54676675"
-import dep2 "example.org/bubbleengine/internal/observations/transitions_5a94fc01c9175788"
+import dep2 "example.org/bubbleengine/internal/observations/transitions_62b06c4841f3c760"
 import dep1 "testing"
 
 func TestBEExternal_missing(t *dep1.T) {
@@ -10,14 +10,14 @@ func TestBEExternal_missing(t *dep1.T) {
 	r0 := Compatible(a0, a1, a2)
 	facts, problem := dep2.Observe(a0, a1, a2, r0)
 	if problem != nil {
-		t.Fatalf("compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
+		t.Fatalf("selection/compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
 	}
 	accepted, err := dep3.Verify(1, facts, 0)
 	if err != nil {
-		t.Fatalf("compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
+		t.Fatalf("selection/compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
 	}
 	if !accepted {
-		t.Fatalf("compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
+		t.Fatalf("selection/compat.Compatible [./missing acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
 	}
 }
 func TestBEExternal_direction(t *dep1.T) {
@@ -25,14 +25,14 @@ func TestBEExternal_direction(t *dep1.T) {
 	r0 := Compatible(a0, a1, a2)
 	facts, problem := dep2.Observe(a0, a1, a2, r0)
 	if problem != nil {
-		t.Fatalf("compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
+		t.Fatalf("selection/compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
 	}
 	accepted, err := dep3.Verify(2, facts, 0)
 	if err != nil {
-		t.Fatalf("compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
+		t.Fatalf("selection/compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
 	}
 	if !accepted {
-		t.Fatalf("compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
+		t.Fatalf("selection/compat.Compatible [./direction acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
 	}
 }
 func TestBEExternal_new_need(t *dep1.T) {
@@ -40,14 +40,14 @@ func TestBEExternal_new_need(t *dep1.T) {
 	r0 := Compatible(a0, a1, a2)
 	facts, problem := dep2.Observe(a0, a1, a2, r0)
 	if problem != nil {
-		t.Fatalf("compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
+		t.Fatalf("selection/compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
 	}
 	accepted, err := dep3.Verify(3, facts, 0)
 	if err != nil {
-		t.Fatalf("compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
+		t.Fatalf("selection/compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
 	}
 	if !accepted {
-		t.Fatalf("compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
+		t.Fatalf("selection/compat.Compatible [./new_need acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
 	}
 }
 func TestBEExternal_alias(t *dep1.T) {
@@ -55,14 +55,14 @@ func TestBEExternal_alias(t *dep1.T) {
 	r0 := Compatible(a0, a1, a2)
 	facts, problem := dep2.Observe(a0, a1, a2, r0)
 	if problem != nil {
-		t.Fatalf("compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
+		t.Fatalf("selection/compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
 	}
 	accepted, err := dep3.Verify(4, facts, 1)
 	if err != nil {
-		t.Fatalf("compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
+		t.Fatalf("selection/compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
 	}
 	if !accepted {
-		t.Fatalf("compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 1, facts)
+		t.Fatalf("selection/compat.Compatible [./alias acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 1, facts)
 	}
 }
 func TestBEExternal_foreign_type(t *dep1.T) {
@@ -70,13 +70,13 @@ func TestBEExternal_foreign_type(t *dep1.T) {
 	r0 := Compatible(a0, a1, a2)
 	facts, problem := dep2.Observe(a0, a1, a2, r0)
 	if problem != nil {
-		t.Fatalf("compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
+		t.Fatalf("selection/compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] observation failed: %v", problem)
 	}
 	accepted, err := dep3.Verify(5, facts, 0)
 	if err != nil {
-		t.Fatalf("compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
+		t.Fatalf("selection/compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] checker error: %v", err)
 	}
 	if !accepted {
-		t.Fatalf("compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
+		t.Fatalf("selection/compat.Compatible [./foreign_type acceptance@7d5f4513192661602752eda4c4812f00ecaa49598d0d4c0371ed27a91c1018ea] rejected: expected %d, observed %v", 0, facts)
 	}
 }

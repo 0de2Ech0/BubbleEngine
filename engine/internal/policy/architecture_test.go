@@ -88,3 +88,22 @@ func TestSupervisorIsBoundToItsOccurrenceAndFilter(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedScopesKeepMissingFactsAndOwnersDistinct(t *testing.T) {
+	duty := Duty{Owner: "a", Binding: model.Binding{ID: "local"}, Criterion: Criterion{
+		Assertion: model.Assertion{For: model.Fact{"kind": "position", "at": "a/main"},
+			Forbid: model.Fact{"kind": "dependency", "at": "=at", "path": "os"}}}}
+	peer := duty
+	peer.Owner = "b"
+	peer.For = model.Fact{"kind": "position", "at": "b/main"}
+	rows := []model.Fact{
+		{"kind": "position", "at": "a/main"}, {"kind": "position", "at": "b/main"},
+		{"kind": "dependency", "at": "a/other"}, // missing path, even after an at mismatch
+		{"kind": "dependency", "at": "b/main", "path": "os"},
+	}
+	got := Judge([]Duty{duty, peer, duty}, rows)
+	if len(got) != 3 || got[0].Status != "unknown" || got[0].Reason != "missing fact dependency.path" ||
+		got[1].Status != "reject" || got[1].At != "b/main" || got[2] != got[0] {
+		t.Fatalf("scope or diagnostic changed: %+v", got)
+	}
+}

@@ -30,6 +30,14 @@ type Bubble struct {
 	Read        string            `json:"read,omitempty"`
 	Effect      string            `json:"effect,omitempty"`
 	DerivedFrom string            `json:"derivedFrom,omitempty"`
+	Targets     []Target          `json:"targets,omitempty"`
+}
+
+// A boundary names a package by occurrence relative to its own root.
+// No source filename, module prefix or export directory is stored here.
+type Target struct {
+	Name string `json:"name"`
+	Slot string `json:"slot"`
 }
 
 type Slot struct {
@@ -130,26 +138,34 @@ func (db Catalog) Replace(root, slot, next string) (string, error) {
 }
 
 func (db Catalog) selectAt(root, slot, next string, switchProvider bool) (string, error) {
+	if err := db.checkChoice(root, slot, next, switchProvider); err != nil {
+		return "", err
+	}
+	steps, _ := SplitSlot(slot)
+	return db.replace(root, steps, next), nil
+}
+
+func (db Catalog) checkChoice(root, slot, next string, switchProvider bool) error {
 	old, err := db.At(root, slot)
 	if err != nil {
-		return "", err
+		return err
 	}
 	before := db[old]
 	after, ok := db[next]
 	if !ok {
-		return "", fmt.Errorf("%s: unknown ref %q", slot, next)
+		return fmt.Errorf("%s: unknown ref %q", slot, next)
 	}
 	if switchProvider {
 		steps, _ := SplitSlot(slot)
 		if len(steps) == 0 {
-			return "", fmt.Errorf("cannot replace the project identity")
+			return fmt.Errorf("cannot replace the project identity")
 		}
 		owner := root
 		for i, id := range steps {
 			for _, s := range db[owner].Slots {
 				if s.ID == id {
 					if i == len(steps)-1 && !s.Open {
-						return "", fmt.Errorf("%s: closed position", slot)
+						return fmt.Errorf("%s: closed position", slot)
 					}
 					owner = s.Ref
 					break
@@ -157,13 +173,9 @@ func (db Catalog) selectAt(root, slot, next string, switchProvider bool) (string
 			}
 		}
 	} else if before.ID != after.ID {
-		return "", fmt.Errorf("%s: asset %q cannot replace %q", slot, after.ID, before.ID)
+		return fmt.Errorf("%s: asset %q cannot replace %q", slot, after.ID, before.ID)
 	}
-	if err := Compatible(slot, boundary.Structural(before.Ports), boundary.Structural(after.Ports)); err != nil {
-		return "", err
-	}
-	steps, _ := SplitSlot(slot)
-	return db.replace(root, steps, next), nil
+	return Compatible(slot, boundary.Structural(before.Ports), boundary.Structural(after.Ports))
 }
 
 func (db Catalog) replace(ref string, steps []string, next string) string {

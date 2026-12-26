@@ -14,7 +14,7 @@ import (
 func proofRepo(t *testing.T) *Repo {
 	t.Helper()
 	r := NewRepo(t.TempDir())
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	r.DB = db
 	v, err := emit.Render(db, root)
 	if err != nil {

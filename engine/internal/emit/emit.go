@@ -24,12 +24,23 @@ type File struct {
 	Generated bool
 }
 
+// Projection identifies the source export, independently of the repository
+// format or the tool's release string. Only archive checks use old layouts.
+type Projection string
+
+const (
+	NativeOnly   Projection = "go-v1"
+	AdjacentDocs Projection = "go-docs-v1"
+	Current      Projection = "go-docs-v2"
+)
+
 type View struct {
 	Target Target
 	Claims []Claim
 	policy.Plan
 	Module string
 	Files  map[string]File
+	owners map[string]string
 }
 
 // Render constructs the entire candidate without touching the user's tree.
@@ -39,10 +50,17 @@ func Render(db model.Catalog, root string) (View, error) {
 
 // RenderFor keeps all language decisions within one target's view.
 func RenderFor(db model.Catalog, root string, target Target) (View, error) {
+	return Current.RenderFor(db, root, target)
+}
+
+func (layout Projection) RenderFor(db model.Catalog, root string, target Target) (View, error) {
+	if layout != Current && layout != NativeOnly && layout != AdjacentDocs {
+		return View{}, fmt.Errorf("unsupported export projection %q", layout)
+	}
 	if _, _, err := target.Pair(); err != nil {
 		return View{}, err
 	}
-	tree, err := graph.Expand(db, root)
+	tree, err := Connected(db, root)
 	if err != nil {
 		return View{}, err
 	}
@@ -50,7 +68,7 @@ func RenderFor(db model.Catalog, root string, target Target) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	return render(plan, target)
+	return render(db, plan, target, layout)
 }
 
 func Verifier(db model.Catalog, ref string) (View, error) {
@@ -58,18 +76,18 @@ func Verifier(db model.Catalog, ref string) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	return render(plan, Host)
+	return render(db, plan, Host, Current)
 }
 
-func render(plan policy.Plan, target Target) (View, error) {
+func render(db model.Catalog, plan policy.Plan, target Target, layout Projection) (View, error) {
 	tree := plan.Root
-	v := View{Target: target, Plan: plan, Files: map[string]File{}}
+	v := View{Target: target, Plan: plan, Files: map[string]File{}, owners: map[string]string{}}
 	err := v.Walk(func(p *graph.Position) error {
 		for _, name := range model.Keys(p.Files) {
 			data := p.Files[name]
 			if name == "go.mod" && p != tree {
 				_, deps, err := Module(data)
-				if err != nil || deps || p.Go == "" || p.Go == "main" || p.Dir == "." {
+				if err != nil || deps || p.Go == "" && len(p.Targets) == 0 || p.Go == "main" || p.Dir == "." {
 					return fmt.Errorf("%s: only standalone library packages without module dependencies can be mounted", p.Path)
 				}
 				// Keep the original module header in the immutable asset.
@@ -92,26 +110,77 @@ func render(plan policy.Plan, target Target) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
+	if err := v.projectSelectors(); err != nil {
+		return View{}, err
+	}
+	// Resolve each source's imports in the same parse that checks its
+	// directives and declarations. All packages must be available before
+	// comparing types or resolving failure constants across them.
+	docs := docLayout{projection: layout}
+	native := make(map[*graph.Position]map[string]string)
+	if err = v.Walk(func(p *graph.Position) error {
+		if p.Packages != nil && layout != Current {
+			return fmt.Errorf("%s: logical targets require the current projection", p.Path)
+		}
+		if p.Effect == "report" {
+			return nil // report checks that it has no native input
+		}
+		found, err := v.functions(p, &docs)
+		native[p] = found
+		return err
+	}); err != nil {
+		return View{}, err
+	}
 	// Resolve declarations in this candidate before generating conditionals.
 	semantics := universe{view: v}
 	if err := v.Walk(semantics.policies); err != nil {
 		return View{}, err
 	}
-	if err = v.Walk(v.emit); err != nil {
+	if err = v.Walk(func(p *graph.Position) error { return v.emit(p, native[p]) }); err != nil {
 		return View{}, err
 	}
-	if err := model.CheckPaths(model.Keys(v.Files)); err != nil {
+	if layout != NativeOnly {
+		if err := v.emitDocs(db, docs); err != nil {
+			return View{}, err
+		}
+	}
+	files := model.Keys(v.Files)
+	if err := model.CheckPaths(files); err != nil {
+		return View{}, err
+	}
+	if err := docs.checkAssets(v, files); err != nil {
+		return View{}, err
+	}
+	if err := v.checkTargets(); err != nil {
 		return View{}, err
 	}
 	return v, v.checkLinks()
 }
 
 func (v *View) add(p *graph.Position, name string, data []byte, generated bool) error {
-	file := path.Join(p.Dir, name)
+	return v.addAt(p, name, path.Join(p.Dir, name), data, generated)
+}
+
+func (v *View) addAt(p *graph.Position, name, file string, data []byte, generated bool) error {
 	if old, ok := v.Files[file]; ok {
 		return fmt.Errorf("%s: ownership collision between %s and %s", file, p.Path, old.Owner)
 	}
+	if generated && strings.HasSuffix(file, ".go") {
+		if err := v.claimPackage(p); err != nil {
+			return err
+		}
+	}
 	v.Files[file] = File{data, p.Path, name, generated}
+	return nil
+}
+
+// One package is one verification boundary. Assemblies without Go output
+// and inactive platform files do not reserve their directory.
+func (v *View) claimPackage(p *graph.Position) error {
+	if previous := v.owners[p.Dir]; previous != "" && previous != p.Path {
+		return fmt.Errorf("package %s has mixed position owners %s and %s", path.Join(v.Module, p.Dir), min(previous, p.Path), max(previous, p.Path))
+	}
+	v.owners[p.Dir] = p.Path
 	return nil
 }
 
@@ -140,8 +209,16 @@ func Signature(fn *ast.FuncType) string {
 	return buf.String()
 }
 
-func (v *View) functions(p *graph.Position) (map[string]string, error) {
+func (v *View) functions(p *graph.Position, docs *docLayout) (map[string]string, error) {
+	// Only declared offers and generated names participate in wiring.
+	// Still parse every file and inspect every active reference for bypasses.
 	found := map[string]string{}
+	for _, port := range p.Ports {
+		found[port.ID] = ""
+		if port.Impl != "" {
+			found[port.Impl] = ""
+		}
+	}
 	set := token.NewFileSet()
 	var activeFiles []*ast.File
 	for _, name := range model.Keys(p.Files) {
@@ -149,15 +226,30 @@ func (v *View) functions(p *graph.Position) (map[string]string, error) {
 			continue
 		}
 		full := path.Join(p.Dir, name)
-		f, err := parseSource(set, full, p.Files[name])
+		src := v.Files[full].Data
+		f, err := parseSource(set, full, src, docs, p.Packages != nil)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p.Path, err)
 		}
-		active, err := v.Target.ActiveSource(full, p.Files[name])
+		if p.Packages != nil && len(f.Imports) > 0 {
+			file := v.Files[full]
+			file.Data, err = gosyntax.ProjectImports(set, src, f.Imports, imports{v.Module, p, p.Packages}.native)
+			if err != nil {
+				return nil, err
+			}
+			src, v.Files[full] = file.Data, file
+		}
+		active, err := v.Target.ActiveSource(full, src)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p.Path, err)
 		}
-		if !active || strings.HasSuffix(name, "_test.go") {
+		if !active {
+			continue
+		}
+		if err := v.claimPackage(p); err != nil {
+			return nil, err
+		}
+		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
 		activeFiles = append(activeFiles, f)
@@ -166,7 +258,9 @@ func (v *View) functions(p *graph.Position) (map[string]string, error) {
 		}
 		for _, decl := range f.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil {
-				found[fn.Name.Name] = Signature(fn.Type)
+				if _, needed := found[fn.Name.Name]; needed {
+					found[fn.Name.Name] = Signature(fn.Type)
+				}
 			}
 		}
 	}
@@ -220,7 +314,7 @@ func route(to graph.Endpoint) (graph.Endpoint, error) {
 	return to, nil
 }
 
-func (v *View) emit(p *graph.Position) error {
+func (v *View) emit(p *graph.Position, native map[string]string) error {
 	if p.Effect == "report" {
 		return v.report(p)
 	}
@@ -229,15 +323,14 @@ func (v *View) emit(p *graph.Position) error {
 			return err
 		}
 	}
-	native, err := v.functions(p)
-	if err != nil || len(p.Ports) == 0 {
-		return err
+	if len(p.Ports) == 0 {
+		return nil
 	}
 	f := goFile{pkg: p.Go, module: v.Module}
 	if f.pkg == "" {
 		f.pkg = p.ID
 	}
-	for _, port := range p.Ports {
+	for _, port := range p.Interface() {
 		port.Sig = gosyntax.Canonical(port.Sig)
 		here := p.Path + "." + port.ID
 		if p.Go == "" && port.Dir == "need" {

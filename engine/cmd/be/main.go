@@ -21,9 +21,8 @@ const release = "0.7.0-dev"
 
 const usage = `BubbleEngine · Go
   be --human COMMAND ...     中文摘要，默认输出 JSON。试试 be --human status --files
-  be example DIRECTORY       write a runnable shipping example to a new directory
   be target --snapshot FILE --for OS/ARCH [--before FILE] [--test | --build SLOT --out NEW_DIRECTORY]
-  be import SOURCE --id NAME --preview | --expect DIGEST    take in a Go project
+  be import SOURCE --id NAME [--portable] --preview | --expect DIGEST
   be init RECIPE             create a project in an empty directory
   be derive SLOT NEW_ID      publish a fork at an open position
   be replace SLOT REF        select a provider at an open position
@@ -37,12 +36,17 @@ const usage = `BubbleEngine · Go
   be publish SLOT... [--preview] [--tree]   test and release without adoption
   be publish SLOT... [--add SLOT:FILE ...]
   be publish SLOT [--from RECIPE | --snapshot FILE]
+  be publish . --portable [--preview]   package the selected project without drafts
   be adopt SLOT=REF... [--preview]    verify and select together
   be graph                   inspect production and test dependencies
   be view [--plan FILE | --from REF --to REF] [--out FILE]
   be view --snapshot FILE [--before FILE] [--out FILE]
   be plan [--from FILE] --slot NAME=SOURCE | --select SLOT=REF | --copy OWNER:ID=TARGET:ID --out FILE
   be plan --bind OWNER=FILE | --update OWNER=FILE | --unbind OWNER=ID --out FILE
+  be plan --move SLOT=DIR | --relocate OLD=NEW[:DIR] --out FILE
+  be plan --portable REF --out FILE     review a published migration or reversal
+  be plan --target OWNER:NAME=SLOT | --untarget OWNER:NAME --out FILE
+  be plan --link OWNER:NEED=GIVE | --unlink OWNER:NEED --out FILE
   be change FILE [--preview | --confirm DIGEST | --stage DIGEST]
   be change, unbind, adopt and adopt-check accept --withdraw DIGEST for explicit policy changes
   be publish-check RECIPE    certify examples and publish a verifier
@@ -50,6 +54,7 @@ const usage = `BubbleEngine · Go
   be bind SLOT RULE.json     add a guarantee at its owner
   be unbind SLOT ID          withdraw a named guarantee
   be test --draft SLOT --from RECIPE    check one unpublished replacement
+  be test --draft . --portable          check packing of the whole selected root
   be test [--force] [--at SLOT [--quick]] [--internal | --external]
           [--draft SLOT ...] [--tree] [--add SLOT:FILE ...] [--timeout 30s]
           --quick selects related helpers only at a non-root site. Build remains project-wide.
@@ -76,6 +81,7 @@ const usage = `BubbleEngine · Go
   be apply STAGE             finalize a reviewed candidate
   be team                    show members and scopes for BE_IDENTITY
   be recover                 complete an interrupted checkout
+  be repair-docs --preview | --expect DIGEST   create only missing generated documents
   be history                 list successful actions
 `
 
@@ -171,12 +177,6 @@ func Run(dir string, args []string) (any, error) {
 	if cmd == "target" {
 		return targetCommand(dir, rest)
 	}
-	if cmd == "example" {
-		if len(rest) != 1 {
-			return nil, fmt.Errorf("example DIRECTORY")
-		}
-		return example(rest[0])
-	}
 	if cmd == "version" && len(rest) == 0 {
 		return version()
 	}
@@ -201,6 +201,8 @@ func Run(dir string, args []string) (any, error) {
 	}
 	state := r.State
 	switch cmd {
+	case "repair-docs":
+		return repairDocs(r, rest)
 	case "baseline", "bundle", "receive", "deliveries":
 		return exchangeCommand(r, cmd, rest)
 	case "backup":

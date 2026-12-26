@@ -10,7 +10,7 @@ BubbleEngine (BE) is a local development tool. Compose code around behaviors, pi
 
 You ask a coding assistant to add shipping quotes for the West region of a shop. It reuses the North implementation. All the existing tests pass, but they only exercise North and South. What happens to the shipping charge when a customer in West gets a refund?
 
-In this example, the shop adopts a [coverage rule](examples/refunds.json) requiring **a refund test for every quote provider**. The rule stays with the shop when a different developer or assistant takes over. BE flags the missing test for `west.Quote` in the preview and blocks the incomplete change.
+In this example, the shop adopts a [coverage rule](examples/scripts/refunds.json) requiring **a refund test for every quote provider**. The rule stays with the shop when a different developer or assistant takes over. BE flags the missing test for `west.Quote` in the preview and blocks the incomplete change.
 
 [Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Design](engine/docs/model.md) · [Report and citation](#technical-report-and-citation) · [Roadmap](#roadmap) · [Releases](https://github.com/0de2Ech0/BubbleEngine/releases)
 
@@ -25,22 +25,22 @@ A **Bubble** is a unit of behavior you can verify, publish and replace independe
 | The consumer owns the contract. | The shop keeps its refund test even when West replaces its implementation. |
 | BE checks the whole proposal. | Submit West and the missing test in one proposal. BE checks the new structure and the verification results before accepting both edits in a single step. |
 
-The exported Go project includes generated tests and runtime checks. It builds and runs without a BE runtime. To catch the same omission when someone adds East, keep the shop’s coverage rule and version choices as well. See [Working with Git](docs/Git协作.md).
+The exported Go project includes generated tests, runtime checks and generated `*_doc.md` contract docs. It builds and runs without a BE runtime. To catch the same omission when someone adds East, keep the shop’s coverage rule and version choices as well. See [CLI & Collaboration Handbook](docs/命令行与协作手册.md#三be-与-git-的日常协作).
 
 ## Run the refund demo
 
 Start in the root of a trusted checkout. You need a full Go SDK and Python 3.10+ (`python3` on some Linux systems). Choose an output directory that does not exist yet. Builds and checks run project code with your local permissions.
 
 ```sh
-python examples/demo.py shop ../be-shop
+python examples/scripts/demo.py shop ../be-shop
 ```
 
 The script builds the tools locally and walks through one rejected change and one successful adoption. Some messages and the linked guides are in Chinese. Follow the files in `../be-shop/` in this order.
 
 | File | What to look for |
 | --- | --- |
-| `gap.html` | In Atlas, trace `west.Quote` to the shop’s [refund requirement](examples/refunds.json). |
-| `gap.guide.md`, `after.guide.md` | Follow the [position guide](docs/工具协议.md#按位置交接) from the missing test to the owner, proposal, verification receipt and exported test. |
+| `gap.html` | In Atlas, trace `west.Quote` to the shop’s [refund requirement](examples/scripts/refunds.json). |
+| `gap.guide.md`, `after.guide.md` | Follow the [position guide](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约) from the missing test to the owner, proposal, verification receipt and exported test. |
 | `denied.json` | BE rejects the proposal to add West alone. The script checks that no West directory appeared and the history stayed unchanged. |
 | `joint.json` | Guard drafts a second proposal using the North case. Compare the two edits and find the owner of the new test. |
 | `after.html` | Inspect the accepted change. Atlas displays the result and Guard drafts edits. Neither tool can approve a change. |
@@ -51,7 +51,7 @@ The script removes its local copies of both plugins and forces a fresh check. It
 350 g / north 535 / south 935
 ```
 
-The new refund test calls West. The [step-by-step demo](docs/演示.md) shows how a preview differs from a confirmed change.
+The new refund test calls West. The [step-by-step quickstart](docs/快速上手.md) shows how a preview differs from a confirmed change.
 
 ## Try it with Go alone
 
@@ -78,36 +78,35 @@ cd ../be-try
 ./be --human version
 ```
 
-Check the BE version, host platform, Go version and snapshot format. Stay in `be-try`. To start the [shipping exercise](docs/试用.md), run the following commands. On Windows, use `./be.exe` and `../be.exe` if needed.
+Check the BE version, host platform, Go version and snapshot format. Stay in `be-try`. To start the [shipping exercise](docs/快速上手.md#第一部分第一次用-be只用-go双区运费练习), run the following commands. On Windows, use `./be.exe` and `../be.exe` if needed.
 
 ```text
-./be --human example sample
 mkdir shop
 cd shop
-../be --human init ../sample/bubble.json
+../be --human init ../../<repo-dir>/examples/projects/shipping/bubble.json
 ../be --human test
 ../be --human inspect north
 ../be --human inspect south
 go run ./cmd/shop 2700
 ```
 
-Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone. Can you keep South’s shipping charge at 900 cents on a 2700-cent order? Then add a shop requirement that orders of that size ship free in North. What happens when you try to roll North back? Use `../be help` to explore the commands.
+Replace `<repo-dir>` with your checkout directory name (for example, `BubbleEngine`). Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone. Can you keep South’s shipping charge at 900 cents on a 2700-cent order? Then add a shop requirement that orders of that size ship free in North. What happens when you try to roll North back? Use `../be help` to explore the commands.
 
-The [shipping template](engine/internal/shiptemplate/README.md) is a separately pinned Bubble. Go embeds the selected inputs during the build. The [browsable copy](samples/shipping/) comes from `be example`. After your first attempt, you can [replay the checks](docs/验证.md) from the source root.
+The [shipping exercise](examples/projects/shipping/) is the single source of truth (no example is embedded inside the `be` binary). After your first attempt, you can [replay the checks](ci/README.md) from the source root.
 
 ## Explore further
 
 Return to the source root. The demos below require Python 3.10+ and a full Go SDK. Give each a new output path.
 
 ```sh
-python examples/demo.py rates ../be-rates
-python examples/demo.py engine ../be-engine
-python -B -X utf8 examples/exchange.py ../be-transfer
+python examples/scripts/demo.py rates ../be-rates
+python examples/scripts/demo.py engine ../be-engine
+python -B -X utf8 examples/scripts/exchange.py ../be-transfer
 ```
 
-- **Same version, different policies.** In the [rates example](samples/rates/README.md), two sites share one implementation. When the service is busy, look for the site that retries and the one that returns a partial result immediately.
+- **Same version, different policies.** In the [rates example](examples/projects/rates/README.md), two sites share one implementation. When the service is busy, look for the site that retries and the one that returns a partial result immediately.
 - **BE changes itself.** Compare the predicted impact in `../be-engine/impact.html` with the results in `verified.html`. The script replaces the engine’s evidence retention policy, then uses the new engine to roll back. Expect several full builds.
-- **Transfer work offline.** The [0.7 development exercise](docs/离线交换.md) compares a full private restore against three deliveries. Follow an unused release, a rollback with zero new objects, a fork and a return trip. The receiver makes its own adoption decision. Run this exercise only with synthetic data.
+- **Transfer work offline.** The [offline exchange exercise](docs/命令行与协作手册.md#四离线归档与增量交换) compares a full private restore against three deliveries. Follow an unused release, a rollback with zero new objects, a fork and a return trip. The receiver makes its own adoption decision. Run this exercise only with synthetic data.
 
 This Atlas view from an earlier run shows which packages a change affects and how they depend on one another. The short references are illustrative.
 
@@ -115,11 +114,12 @@ This Atlas view from an earlier run shows which packages a change affects and ho
 
 | Topic | Start here |
 | --- | --- |
+| Unified product handbook (Chinese) | [Docs hub](docs/README.md) · [Architecture & model](docs/架构与编程模型.md) · [CLI & collaboration](docs/命令行与协作手册.md) |
 | Composition, versions and recovery | [Project model](engine/docs/model.md) · [Pinned roots and recovery](engine/docs/rebuild.md) |
-| Tests, runtime policies and supported features | [Parcel shop](samples/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
-| Drafts, permissions and reviews | [CLI](engine/docs/cli.md) · [Atlas and Guard](docs/工具协议.md) |
-| Building a multi-component plugin | [Atlas source](plugins/atlas/) · [Checkout wiring and test reuse](docs/验证.md#atlas-多组件插件样板) |
-| Hosts and build targets | [Windows and Linux](samples/platform/README.md) |
+| Tests, runtime policies and supported features | [Parcel shop](examples/projects/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
+| Drafts, permissions, protocols and Agent Skills | [Extension protocols](docs/协议/README.md) · [Conformance suite](ci/README.md) · [Official Agent Skill](skills/README.md) |
+| Examples and multi-component plugin | [Examples overview](examples/README.md) · [Atlas source](plugins/atlas/) · [Atlas verification](ci/README.md#六atlas-多组件样板核验) |
+| Hosts and build targets | [Windows and Linux](examples/projects/platform/README.md) |
 
 ## Technical report and citation
 
@@ -133,16 +133,24 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## Roadmap
 
-**Easier handoffs come first.** In the 0.7 development version, [Atlas can prepare an optional guide](docs/工具协议.md#按位置交接) for `west.Quote`. Compare `gap.guide.md` and `after.guide.md` from the refund demo. Who owns the rule? What did the adoption receipt actually verify? We're testing when the guide helps readers find the answer.
+**Easier handoffs come first.** In the 0.7 development version, [Atlas can prepare an optional guide](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约) for `west.Quote`. Compare `gap.guide.md` and `after.guide.md` from the refund demo. Who owns the rule? What did the adoption receipt actually verify? We're testing when the guide helps readers find the answer.
+
+**Available on the current development branch**
+
+- **Position-independent Go packages.** [Preview a move in the engine](engine/docs/cli.md#移动已有组件) with `be plan --move selection=internal/selection --out ../move.json`. A packed component keeps its immutable reference when its parent changes the directory or wiring. BE projects imports for each site and checks test evidence against the actual Go inputs.
+
+- **Generated documentation.** Each site gets a read-only `*_doc.md`. The root summarizes rules, probes and verifiers. Go uses `be_docs/` to avoid duplicate names and embedded resources. In an older workspace, [preview missing documents](engine/docs/rebuild.md#补齐生成文档) with `be repair-docs --preview`.
+- **Composed engine, consolidated layout & Atlas 4-Bubble plugin.** The engine itself is composed into four subsystems (`selection`, `command`, `repository`, `verification`) with `one_decision` enforcing paired `compat` pins across two independent use sites (`selection/compat` and `command/compat`). Static projects and runnable scripts live under [examples/](examples/README.md); CI and conformance live under [ci/](ci/README.md); [plugins/atlas](plugins/atlas/) separates `entry`, `analysis`, `scan`, and `quality`.
+- **Product handbook, 4 protocol specs, conformance suite & Agent Skill.** See [docs/](docs/README.md), [docs/协议/](docs/协议/README.md), [ci/conformance/run.py](ci/conformance/run.py), and [skills/bubbleengine/](skills/README.md). Protocols 01 and 02 are shipped v1 baselines; 03 (Python `south.Rate` reference) and 04 (rule-level delegation matrix) remain drafts.
 
 We’re also exploring these questions. There’s no release schedule yet.
 
-- **More languages.** BE supports Go components. We plan to try a Python adapter for one port, `south.Rate`. Can it verify that every entry point rejects parcels [over 50 kg](samples/rates/watch/events.go) before the pricing function runs?
+- **More languages.** BE supports Go components. A Python reference experiment exists for one port, `south.Rate` ([entry closure & 7 refusals](examples/scripts/python_rates/README.md)); a second real port is needed before freezing [Protocol 03](docs/协议/03-语言适配器与入口覆盖协议.md).
 - **Compatibility.** Which versions meet each consumer’s requirements? Compare them by use site, explain failures and distinguish a failed check from a blocked check or missing evidence.
 - **Contract guarantees.** Can consumers specify when they need tests, static analysis, checks on every call or enforcement by the execution environment? Trace which restrictions nested components inherit and which operations a caller may delegate.
 - **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
 - **Verification and reuse.** Compare incremental checks with full reruns. In projects that share one implementation across many sites, measure how much work it takes to change, verify and roll back a version.
-- **Full docs, stable protocols and Agent Skills.** Once the core semantics settle, expand the architecture, programming model and CLI guides, stabilize four extension protocols (read-only views and observation receipts, validators and observers, language adapters and entry coverage, and platform isolation verification) with an official conformance suite, and publish a standard Skill repository for coding agents.
+- **Stabilizing remaining extension protocols.** Core product docs, conformance runner, and official Agent Skills are now in the repository. Remaining protocol work focuses on freezing [Protocol 03](docs/协议/03-语言适配器与入口覆盖协议.md) (after a second real non-Go port) and [Protocol 04](docs/协议/04-平台隔离核验接口.md) (after platform-specific OS isolation proofs).
 - **Official Clean quality plugin.** Separate quality diagnostics from `Atlas` into a read-only plugin that consumes `be view` and `observations` for Clean Architecture, Clean Code and Clean Test recommendations without adding admission overhead to the kernel.
 - **Boundary-level debugging.** Explore failure attribution across contract phases, single-Bubble partial expansion (minimal type closure, stubbed `need` ports, toggleable contract wrappers and handoff to native debuggers), and pure `BED` debug statements that run only in debug mode and are stripped with preserved line numbers on release export.
 - **Community directions.** See [Contributing](CONTRIBUTING.md) for core boundaries, non-goals and areas open to community contributors, including macOS host testing and maintenance, incremental adoption for legacy codebases, additional language adapters, policy packs, platform sandboxes, IDE plugins and external automation tools.
@@ -159,6 +167,6 @@ For a separately attached source ZIP, compare its SHA-256 with the digest next t
 
 By [Tiange Xia](https://github.com/0de2Ech0) · [Project history, credits and naming](docs/PROJECT.md#english)
 
-If you get stuck, tell us where you first had trouble through [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues), the [feedback guide](docs/反馈.md) or [xyatyan@gmail.com](mailto:xyatyan@gmail.com). Feedback is voluntary. Please omit private code, personal information and full logs.
+If you get stuck, tell us where you first had trouble through [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues), the [voluntary feedback checklist](CONTRIBUTING.md#试用与问题报告) or [xyatyan@gmail.com](mailto:xyatyan@gmail.com). Feedback is voluntary. Please omit private code, personal information and full logs.
 
 [Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md)

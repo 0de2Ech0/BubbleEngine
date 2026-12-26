@@ -16,7 +16,7 @@ import (
 
 func shopRepo(t *testing.T) (*store.Repo, emit.View) {
 	t.Helper()
-	db, root := fixture.NativeShop()
+	db, root := fixture.NativeMinimal()
 	app := db[root]
 	app.Bindings = []model.Binding{{ID: "region", Target: "north.Quote", Timing: "test", Check: "equal/1"}}
 	return initShop(t, db, db.Put(app))

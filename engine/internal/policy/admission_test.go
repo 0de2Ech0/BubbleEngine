@@ -10,7 +10,7 @@ import (
 )
 
 func TestWholeRootReportsLostNestedRequirementsByPosition(t *testing.T) {
-	db, shop := fixture.Shop()
+	db, shop := fixture.Minimal()
 	prior := db.Put(shop)
 	shop.Bindings = []model.Binding{{ID: "promise", Timing: "test", Target: "north.Quote", Check: "equal/1", Input: 25, Want: 5}}
 	guarded := db.Put(shop)
@@ -59,7 +59,7 @@ func TestWholeRootReportsLostNestedRequirementsByPosition(t *testing.T) {
 }
 
 func TestAuthorCheckTravelsWithTheProvider(t *testing.T) {
-	db, shop := fixture.Shop()
+	db, shop := fixture.Minimal()
 	plain := shop.Slots[0].Ref
 	checked := db[plain]
 	checked.Bindings = []model.Binding{{ID: "own", Target: "self.Quote", Timing: "test", Check: "equal/1"}}
@@ -86,7 +86,7 @@ func TestAuthorCheckTravelsWithTheProvider(t *testing.T) {
 }
 
 func TestOneDecisionAtTheCommonOwner(t *testing.T) {
-	db, b := fixture.Shop()
+	db, b := fixture.Minimal()
 	b.Bindings = []model.Binding{
 		{ID: "known", Timing: "adopt", Target: "north,rate", Phase: "before", Check: "published/1"},
 		{ID: "together", Timing: "adopt", Target: "north,rate", Phase: "after", Check: "same_batch/1"},

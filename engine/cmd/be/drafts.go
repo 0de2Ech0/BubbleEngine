@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path"
 	"strings"
 
 	"example.org/bubbleengine/internal/emit"
@@ -42,6 +43,9 @@ func newDraft(r *store.Repo, v emit.View, at, dest string) (any, error) {
 	}
 	source := emit.View{Files: map[string]emit.File{}}
 	for name, data := range p.Files {
+		if f, ok := v.Files[path.Join(p.Dir, name)]; ok && f.Owner == at {
+			data = f.Data
+		}
 		source.Files[name] = emit.File{Data: data}
 	}
 	if err := Export(dest, source); err != nil {
@@ -81,8 +85,12 @@ func workspaceFor(r *store.Repo, id string) (workspace, error) {
 	return dir, nil
 }
 
-func (w workspace) read(r *store.Repo) (model.Bubble, error) {
+func (w workspace) read(r *store.Repo, v emit.View) (model.Bubble, error) {
 	out := r.DB[w.Ref]
+	p, err := v.Root.Find(w.Work.Slot)
+	if err != nil {
+		return out, err
+	}
 	dest, err := tree.Outside(r.Dir, w.Directory)
 	if err != nil || dest != w.Directory {
 		return out, fmt.Errorf("draft directory changed")
@@ -104,13 +112,17 @@ func (w workspace) read(r *store.Repo) (model.Bubble, error) {
 		if _, ok := out.Files[name]; !ok {
 			return out, fmt.Errorf("%s: unexpected draft input", name)
 		}
+		files[name], err = v.StoreFile(p, name, files[name])
+		if err != nil {
+			return out, err
+		}
 	}
 	out.Files = files
 	return out, nil
 }
 
-func (w workspace) unchanged(r *store.Repo, ref string) error {
-	b, err := w.read(r)
+func (w workspace) unchanged(r *store.Repo, v emit.View, ref string) error {
+	b, err := w.read(r, v)
 	if err != nil {
 		return err
 	}
@@ -128,7 +140,7 @@ func stage(r *store.Repo, v emit.View, id string) (any, error) {
 	if r.Actor != w.Work.Actor {
 		return nil, fmt.Errorf("only stage your own draft")
 	}
-	b, err := w.read(r)
+	b, err := w.read(r, v)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +169,7 @@ func stage(r *store.Repo, v emit.View, id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	guard(r, func() error { return w.unchanged(r, ref) })
+	guard(r, func() error { return w.unchanged(r, v, ref) })
 	e := store.Event{Action: "stage", Item: key, Assignment: &w.Work, Root: r.State.Root, Ref: w.Ref}
 	if err := r.Apply(e, v, v); err != nil {
 		return nil, err
@@ -212,7 +224,7 @@ func candidate(r *store.Repo, v emit.View, action, id string, publish bool, with
 		return result{"stage": id, "author": w.Work.Actor, "task": w.Work.Task, "slot": w.Work.Slot,
 			"base": r.State.Root, "ref": ref, "candidate": trial, "changedBase64": changes}, nil
 	}
-	if err := w.unchanged(r, ref); err != nil {
+	if err := w.unchanged(r, v, ref); err != nil {
 		return nil, err
 	}
 	event := store.Event{Action: action, Item: id, Assignment: &w.Work}
@@ -236,7 +248,7 @@ func candidate(r *store.Repo, v emit.View, action, id string, publish bool, with
 		if err := r.Note(s.Draft, &note); err != nil {
 			return err
 		}
-		return w.unchanged(r, ref)
+		return w.unchanged(r, v, ref)
 	})
 	r.Authority = model.Digest(model.Encode([]string{r.Authority, id, w.Work.Revision}))
 	return evaluate(r, v, change{action: action, selected: map[string]string{w.Work.Slot: ref},

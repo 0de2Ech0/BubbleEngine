@@ -49,6 +49,14 @@ func describe(db model.Catalog, v emit.View, idx verify.Index) (result, error) {
 	for path, f := range v.Files {
 		m := measure(f.Data)
 		m["owner"], m["name"], m["generated"] = f.Owner, f.Name, f.Generated
+		if !f.Generated {
+			switch {
+			case strings.HasPrefix(f.Name, "assets/"):
+				m["purpose"] = "asset"
+			case strings.HasPrefix(f.Name, "testdata/"):
+				m["purpose"] = "fixture"
+			}
+		}
 		files[path] = m
 	}
 	var positions []result
@@ -56,7 +64,7 @@ func describe(db model.Catalog, v emit.View, idx verify.Index) (result, error) {
 		role := "component"
 		if strings.HasPrefix(p.Path, "@") {
 			role = "verifier"
-			if v.Probes[p.Ref] != nil {
+			if v.Probes[strings.TrimPrefix(p.Path, "@")] == p {
 				role = "observation"
 			}
 		}

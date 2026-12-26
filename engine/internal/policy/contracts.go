@@ -89,7 +89,7 @@ func (v *Plan) attachOne(db model.Catalog, owner *graph.Position, b model.Bindin
 	h := graph.Hook{Binding: b, Owner: owner}
 	scalar, boolean := gosyntax.Scalar(end.Port.Sig)
 	if b.Probe != "" {
-		h.ProbeAt, err = v.observe(db, b.Probe)
+		h.ProbeAt, err = v.observe(db, owner, b.Probe)
 		if err != nil {
 			return err
 		}
@@ -142,19 +142,28 @@ func (v *Plan) attachOne(db model.Catalog, owner *graph.Position, b model.Bindin
 
 // The consumer supplies an ordinary application-side mapping. Its fixed
 // version is separate from the replaceable service and the restricted judge.
-func (v *Plan) observe(db model.Catalog, ref string) (*graph.Position, error) {
-	if hit := v.Probes[ref]; hit != nil {
+func (v *Plan) observe(db model.Catalog, owner *graph.Position, ref string) (*graph.Position, error) {
+	// One projection per enclosing package namespace. A probe may import
+	// its assembly's internal types. Place it under that assembly, even
+	// when a second mount pins the exact same observer version.
+	key, dir := ref, "."
+	if scope := owner.Packages; scope != nil && scope.Owner != "." {
+		key += "/" + scope.Owner
+		dir = scope.Dir
+	}
+	if hit := v.Probes[key]; hit != nil {
 		return hit, nil
 	}
 	root, err := graph.Expand(db, ref)
 	if err != nil {
 		return nil, err
 	}
-	if root.Go == "" || root.Go == "main" || root.Read != "" || len(root.Bindings)+len(root.Assertions)+len(root.Ports) > 0 {
+	if root.Go == "" || root.Go == "main" || root.Read != "" || len(root.Bindings)+len(root.Assertions)+len(root.Ports)+len(root.Targets) > 0 {
 		return nil, fmt.Errorf("%s: expected an ordinary observation library without grants or hooks", ref)
 	}
-	root.Path = "@" + ref
-	root.Dir = path.Join("internal", "observations", root.ID+"_"+model.Digest([]byte(ref))[:16])
-	v.Probes[ref] = root
+	root.Path = "@" + key
+	root.Packages = owner.Packages
+	root.Dir = path.Join(dir, "internal", "observations", root.ID+"_"+model.Digest([]byte(key))[:16])
+	v.Probes[key] = root
 	return root, nil
 }

@@ -54,6 +54,15 @@ func activate(r *store.Repo, old emit.View, c change, root, ref, at string) (any
 
 func publication(r *store.Repo, view emit.View, at string, options []string) (tree.Draft, error) {
 	switch {
+	case len(options) == 1 && options[0] == "--portable":
+		if at != "." {
+			return tree.Draft{}, fmt.Errorf("--portable requires the whole selected project (.)")
+		}
+		ref, err := emit.Pack(r.DB, view)
+		if err != nil {
+			return tree.Draft{}, err
+		}
+		return tree.Draft{Asset: r.DB[ref], Ref: ref, Changed: []string{at}}, nil
 	case len(options) == 0:
 		return tree.ReadDraft(r.Dir, view, at)
 	case len(options) == 1 && options[0] == "--tree":

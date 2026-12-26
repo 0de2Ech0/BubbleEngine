@@ -10,7 +10,7 @@ BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码
 
 你让 AI 编程助手给商店加一个西区，报价照北区办。助手复用了北区的实现，原有测试全部通过。可那些测试只问过北区和南区。西区订单退款后，运费也会归零吗？
 
-在这个样例里，商店[明确要求](examples/refunds.json)**每个报价位置都必须有退款测试**。只要商店保留这条规则，即使换了开发者或 AI 助手，BE 也会在预览中指出 `west.Quote` 缺了哪项测试，并拒绝让这份不完整的修改生效。
+在这个样例里，商店[明确要求](examples/scripts/refunds.json)**每个报价位置都必须有退款测试**。只要商店保留这条规则，即使换了开发者或 AI 助手，BE 也会在预览中指出 `west.Quote` 缺了哪项测试，并拒绝让这份不完整的修改生效。
 
 [运行退款演示](#运行退款演示) · [只用 Go 动手试](#只用-go-动手试) · [设计与实现](engine/docs/model.md) · [技术报告与引用](#技术报告与引用) · [后续计划](#后续计划) · [发行版本](https://github.com/0de2Ech0/BubbleEngine/releases)
 
@@ -25,22 +25,22 @@ BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码
 | 使用方持有契约 | 退款测试由商店持有。即使西区更换内部实现，商店仍可用原来的测试验收它。 |
 | 引擎检查整份修改 | 把新增西区和补测放进同一份提案。BE 检查候选结构和验证结果，确认通过后两项一起生效。 |
 
-导出的 Go 工程自带生成的测试和运行期检查，无需 BE 运行时。若希望下一次增设东区时仍能发现缺测，交接时还要保留商店的覆盖规则和选版关系。见 [BE 与 Git 的日常协作](docs/Git协作.md)。
+导出的 Go 工程自带生成的测试、运行期检查和 `*_doc.md` 契约文档，无需 BE 运行时。若希望下一次增设东区时仍能发现缺测，交接时还要保留商店的覆盖规则和选版关系。见[BE 与 Git 的日常协作](docs/命令行与协作手册.md#三be-与-git-的日常协作)。
 
 ## 运行退款演示
 
 在可信项目的源码根目录运行以下命令。需要完整 Go SDK 和 Python 3.10+，Linux 可用 `python3`。输出目录必须尚不存在。构建与验证会以你的本机权限执行项目代码。
 
 ```sh
-python examples/demo.py shop ../be-shop
+python examples/scripts/demo.py shop ../be-shop
 ```
 
 脚本先演示 BE 怎样拒绝缺少测试的修改，再补上测试，让两项修改一起生效。在 `../be-shop/` 下，按顺序打开以下文件。
 
 | 文件 | 看什么 |
 | --- | --- |
-| `gap.html` | 在 Atlas 中从 `west.Quote` 追到商店声明的 [退款要求](examples/refunds.json)。 |
-| `gap.guide.md`、`after.guide.md` | 用[交接指南](docs/工具协议.md#按位置交接)查漏测位置、要求持有者、提案、实跑回执及导出测试。 |
+| `gap.html` | 在 Atlas 中从 `west.Quote` 追到商店声明的 [退款要求](examples/scripts/refunds.json)。 |
+| `gap.guide.md`、`after.guide.md` | 用[交接指南](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约)查漏测位置、要求持有者、提案、实跑回执及导出测试。 |
 | `denied.json` | 单独增加西区时，BE 拒绝了修改。脚本会核实西区目录没有写入，历史也没有增加。 |
 | `joint.json` | Guard 参照北区案例拟出第二份提案。比较两项编辑，看看谁持有新增的测试。 |
 | `after.html` | 查看 BE 确认采用后的变化。Atlas 展示结果，Guard 起草修改，两者都不能批准修改。 |
@@ -51,7 +51,7 @@ python examples/demo.py shop ../be-shop
 350 g / north 535 / south 935
 ```
 
-西区由新增的退款测试调用。你也可以[逐步执行演示](docs/演示.md)，查看每次预览与确认的区别。
+西区由新增的退款测试调用。你也可以在[快速上手](docs/快速上手.md)中逐步执行演示，查看每次预览与确认的区别。
 
 ## 只用 Go 动手试
 
@@ -78,23 +78,23 @@ cd ../be-try
 ./be --human version
 ```
 
-核对 BE 版本、宿主平台、Go 版本和快照格式。留在 `be-try`，打开[双区运费任务单](docs/试用.md)。试着只降低北区的免邮门槛，再看看商店的一条新要求能否阻止回退。
+核对 BE 版本、宿主平台、Go 版本和快照格式。留在 `be-try`，打开[双区运费任务单](docs/快速上手.md#第一部分第一次用-be只用-go双区运费练习)。试着只降低北区的免邮门槛，再看看商店的一条新要求能否阻止回退。
 
-[双区模板](engine/internal/shiptemplate/README.md)是独立选版的 Bubble。构建时，Go 把选中版本的材料嵌入程序。[浏览目录](samples/shipping/)由 `be example` 展开。完成首次尝试后，可从源码根目录[重放回归检查](docs/验证.md)。
+[双区运费示例](examples/projects/shipping/)是唯一真相源（`be` 二进制不再内嵌新手教程）。完成首次尝试后，可从源码根目录[重放回归检查](ci/README.md)。
 
 ## 继续探索
 
 回到源码根目录。以下演示也需要 Python 3.10+ 和完整 Go SDK，各自使用尚不存在的输出目录。
 
 ```sh
-python examples/demo.py rates ../be-rates
-python examples/demo.py engine ../be-engine
-python -B -X utf8 examples/exchange.py ../be-transfer
+python examples/scripts/demo.py rates ../be-rates
+python examples/scripts/demo.py engine ../be-engine
+python -B -X utf8 examples/scripts/exchange.py ../be-transfer
 ```
 
-- **同版，不同策略。** [费率样例](samples/rates/README.md)让两个位置共用同一实现。看看服务繁忙时，谁会重试、谁会立即返回部分结果。
+- **同版，不同策略。** [费率样例](examples/projects/rates/README.md)让两个位置共用同一实现。看看服务繁忙时，谁会重试、谁会立即返回部分结果。
 - **让引擎修改自己。** 比较 `../be-engine/impact.html` 的影响预估与 `verified.html` 的实际结果。脚本更换验证证据的保留策略，再用新版引擎回退。此演示会多次完整构建。
-- **离线交换。** [0.7 开发版演练](docs/离线交换.md)对比完整私有恢复和三次分批入库。跟踪一个未选版本、一次零新增对象的回退、双方分叉和反向补齐。接收方自行决定是否采用。演练只用合成样例。
+- **离线交换。** [离线交换演练](docs/命令行与协作手册.md#四离线归档与增量交换)对比完整私有恢复和三次分批入库。跟踪一个未选版本、一次零新增对象的回退、双方分叉和反向补齐。接收方自行决定是否采用。演练只用合成样例。
 
 下图是早期演示中 Atlas 展示的依赖路径。短引用仅作示意。
 
@@ -102,11 +102,12 @@ python -B -X utf8 examples/exchange.py ../be-transfer
 
 | 想了解什么 | 从这里开始 |
 | --- | --- |
+| 统一产品手册 | [文档中心](docs/README.md) · [架构与编程模型](docs/架构与编程模型.md) · [命令行与协作手册](docs/命令行与协作手册.md) |
 | 组合、选版和恢复 | [工程模型](engine/docs/model.md) · [固定根与恢复](engine/docs/rebuild.md) |
-| 测试、运行期策略及支持范围 | [包裹商店](samples/freight/README.md) · [契约与检查](engine/docs/checks.md) |
-| 草稿、权限和审阅 | [命令说明](engine/docs/cli.md) · [Atlas 与 Guard](docs/工具协议.md) |
-| 多组件插件样板 | [Atlas 源码](plugins/atlas/) · [签出接线与测试复用](docs/验证.md#atlas-多组件插件样板) |
-| 宿主与目标平台 | [Windows 与 Linux](samples/platform/README.md) |
+| 测试、运行期策略及支持范围 | [包裹商店](examples/projects/freight/README.md) · [契约与检查](engine/docs/checks.md) |
+| 四大扩展协议与 Agent Skill | [协议与一致性测试](docs/协议/README.md) · [复验与 CI](ci/README.md) · [官方 Agent Skill](skills/README.md) |
+| 示例总览与多组件插件样板 | [示例目录](examples/README.md) · [Atlas 源码](plugins/atlas/) · [Atlas 核验](ci/README.md#六atlas-多组件样板核验) |
+| 宿主与目标平台 | [Windows 与 Linux](examples/projects/platform/README.md) |
 
 ## 技术报告与引用
 
@@ -120,16 +121,24 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## 后续计划
 
-**优先让交接更容易。** 0.7 开发版的 [Atlas 可以按位置生成指南](docs/工具协议.md#按位置交接)。假设你刚接手 `west.Quote`，对照退款演示中的 `gap.guide.md` 和 `after.guide.md`。谁持有覆盖要求？采用回执能说明本次实际验证了什么？我们在检验指南对哪些任务有帮助，目前按需使用。
+**优先让交接更容易。** 0.7 开发版的 [Atlas 可以按位置生成指南](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约)。假设你刚接手 `west.Quote`，对照退款演示中的 `gap.guide.md` 和 `after.guide.md`。谁持有覆盖要求？采用回执能说明本次实际验证了什么？我们在检验指南对哪些任务有帮助，目前按需使用。
+
+**当前开发分支已交付**
+
+- **位置无关封装**。在引擎工作库里用 `be plan --move selection=internal/selection --out ../move.json` [预览目录调整](engine/docs/cli.md#移动已有组件)。上层调整目录或接线时，封装好的子组件保持原引用。BE 按位置还原 Go 导入，并依据实际编译输入判断能否复用测试。
+
+- **位置文档**。`be export` 为每个使用位置生成只读 `*_doc.md`，根文档汇总规则、观察器和验证器。Go 适配器用 `be_docs/` 避开重名和嵌入资源。已有历史库可先[预览缺失文档](engine/docs/rebuild.md#补齐生成文档)。
+- **引擎自组合、目录收口与 Atlas 四组件拆层**：引擎自身已组织为 `selection` / `command` / `repository` / `verification` 四个子组合，并以根规则 `one_decision` 约束 `selection/compat` 与 `command/compat` 两处使用位置同版选版。静态工程与可运行脚本统一收口至 [examples/](examples/README.md)，仓库级检查与一致性测试移入 [ci/](ci/README.md)，[plugins/atlas](plugins/atlas/) 拆为 `entry` / `analysis` / `scan` / `quality`。
+- **产品手册、四大协议、一致性测试与官方 Skill**：见 [docs/](docs/README.md)、[docs/协议/](docs/协议/README.md)、[ci/conformance/run.py](ci/conformance/run.py) 与 [skills/bubbleengine/](skills/README.md)。协议 01、02 为已交付 v1 基线；协议 03（Python `south.Rate` 参考）与 04（规则级委托矩阵）当前为草案。
 
 以下方向也在探索中，尚未排定发布计划。
 
-- **多语言支持。** BE 支持用 Go 实现组件。我们计划先为 `south.Rate` 这一个端口试做 Python 适配器。它能否验证每个入口都会在调用计费函数前拦下[超过 50 公斤](samples/rates/watch/events.go)的包裹？
+- **多语言支持。** BE 支持用 Go 实现组件。针对 `south.Rate` 的 Python 参考实验已验证[入口闭合与 7 类拒绝](examples/scripts/python_rates/README.md)；最终冻结[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md) 前仍需第二个真实端口。
 - **版本兼容性。** 哪些版本满足各个使用方的要求？按使用位置逐版对照，解释失败原因，区分检查失败、检查受阻和证据缺失。
 - **契约保证。** 使用方能否分别要求样例测试、静态分析、逐次调用检查或执行环境强制限制？还要追踪子组件继承了哪些限制，以及调用方可以委托哪些操作。
 - **架构演进。** 区分类型引用和实际调用，分清改名、替换与位置迁移，识别遗留、新增和复发的违规。
 - **验证与复用。** 对照增量验证和全量重跑的结果。在多个位置共用同一实现的真实工程中，衡量改动、验证和回退各需多少工作。
-- **完整产品文档、稳定协议与 Agent Skill。** 核心语义收敛后，系统完善架构、编程模型与 CLI 手册，冻结四大扩展协议（只读视图与观测回执、验证器与观察器、语言适配器与入口覆盖、平台隔离核验）并配套官方一致性反例测试集，同时提供面向 Coding Agent 的标准 Skill 仓库。
+- **推进剩余扩展协议冻结。** 产品手册、一致性测试套件与官方 Agent Skill 已入仓。后续重点是在第二个真实非 Go 端口验证后冻结[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md)，并在具备平台执行端隔离证明后冻结[协议 04](docs/协议/04-平台隔离核验接口.md)。
 - **官方 Clean 质量插件。** 与 `Atlas` 分离职责，基于 `be view` 和 `observations` 提供只读的 Clean Architecture / Clean Code / Clean Test 诊断建议，不进入内核准入路径。
 - **边界级调试。** 探索契约与三相失败归责、单 Bubble「半展开」（保留纯类型最小闭包、对 `need` 端口桩化、可开关契约壳并交棒原生调试器），以及仅在调试态生效、正式导出自动剔除并保留行号的纯 `BED` 调试标记语句。
 - **社区共建。** 有关核心边界、Non-Goals，以及欢迎社区认领的方向（macOS 宿主验证与维护、存量工程渐进治理、更多语言适配器、策略包、平台沙箱、IDE 插件与外围自动化工具），见[参与说明](CONTRIBUTING.md)。
@@ -146,6 +155,6 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 [Tiange Xia](https://github.com/0de2Ech0) · [项目简史、贡献与名称说明](docs/PROJECT.md#简体中文)
 
-欢迎通过 [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues)、[反馈表](docs/反馈.md)或 [xyatyan@gmail.com](mailto:xyatyan@gmail.com) 分享第一次卡住的位置。反馈完全自愿，请勿附上私有代码、个人信息或完整日志。
+欢迎通过 [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues)、[自愿反馈清单](CONTRIBUTING.md#试用与问题报告)或 [xyatyan@gmail.com](mailto:xyatyan@gmail.com) 分享第一次卡住的位置。反馈完全自愿，请勿附上私有代码、个人信息或完整日志。
 
 [Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与说明](CONTRIBUTING.md)

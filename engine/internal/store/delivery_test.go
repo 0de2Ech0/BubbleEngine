@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/policy"
 	"example.org/bubbleengine/internal/provenance"
 )
 
@@ -25,6 +26,18 @@ func TestMetadataReplacement(t *testing.T) {
 		if got := string(raw); got != next {
 			t.Fatalf("metadata replacement: got %q, want %q", got, next)
 		}
+	}
+}
+
+func TestOwnerChecksAreSharedByRepairAndTransfer(t *testing.T) {
+	r := proofRepo(t)
+	r.State.Pending = &Intent{}
+	for _, want := range []string{"be recover", "current owner"} {
+		if err := r.checkOwner(); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "transfer") {
+			t.Fatalf("want operation-independent %s diagnostic, got %v", want, err)
+		}
+		r.State.Pending = nil
+		r.State.Team = &policy.Team{Owner: "another"}
 	}
 }
 
