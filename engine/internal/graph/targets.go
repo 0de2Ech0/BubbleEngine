@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"example.org/bubbleengine/internal/boundary"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // A declaration opens a closed namespace. A nested assembly can therefore

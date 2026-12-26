@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Each claim keeps its own identity even when two owners explicitly request

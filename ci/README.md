@@ -9,7 +9,8 @@
 | 路径 | 作用 |
 | --- | --- |
 | `first_test.go` | 纯 Go 首用回归：无预装 BE、无 Python，端到端复验双区运费练习与缺 `vet` 诊断 |
-| `check.py` | 检查引擎、Atlas、Guard 的构建、vet、测试和快照，预览引擎目录重排，实跑单版本验证器草稿、业务示例与离线交换 |
+| `check.py` | 检查引擎、Atlas、Clean、Guard 的构建、vet、测试和快照，预览引擎目录重排，实跑单版本验证器草稿、业务示例与离线交换 |
+| `diagnostics.py` | 由 `check.py` 调用。核对输入变化、能力冲突、调试轨迹、原生交接、草稿标记和引擎根的调试依赖禁令 |
 | `conformance/run.py` | 四大扩展协议一致性测试套件（`p1_receipt`、`p2_contracts`、`p3_language`、`p4_isolation`） |
 | `conformance/delegation.py` / `delegation.json` | 协议 04 的规则级委托矩阵与 6 类探针反例 |
 | `conformance/calls.go.txt` | 协议 02 注入真实目标函数调用计数的测试模板 |
@@ -25,7 +26,7 @@ go test -count=1 -v ci/first_test.go
 
 测试会记录平台、Go 版本与可得的 Git 提交，在临时目录构建 BE，清空 `PATH`/`GOROOT` 验证独立 `be version`，再仅把 Go SDK 的 `bin` 放在 `PATH` 上，直接从 `examples/projects/shipping/` 起步，逐步核对发布、采用、商店要求、回退拒绝、解除单项要求后的导出，以及缺少 `vet` 时的诊断。日志中嵌套 BE 命令退出 3 代表预期拒绝。若源码包不含 Git 元数据，请另记压缩包 SHA-256 与来源提交。
 
-## 三、检查三个组件、快照与示例
+## 三、检查引擎、三个插件、快照与示例
 
 使用 Python 3.10+ 标准库，目标目录须在仓外且尚不存在：
 
@@ -35,11 +36,12 @@ python -B -X utf8 ci/check.py ../be-check
 
 主要检查项：
 
-- 对 `engine`、`plugins/atlas`、`plugins/guard` 分别执行构建、`vet`、测试，并与 `roots/*.bubble` 逐文件比对；
+- 对 `engine`、`plugins/atlas`、`plugins/clean`、`plugins/guard` 分别执行构建、`vet`、测试，并与 `roots/*.bubble` 逐文件比对；
 - 从引擎快照生成 `compat.md` 和 `command-compat.md`，核对两个 `compat` 位置的同版引用、各自的声明使用方、引擎根约束与断言编号；
 - 用 Atlas 查看 `scan.Inspect`，检查 `atlas/internal/analysis` 的测试复用，并向生产与测试草稿注入禁止导入，确认执行前即被根规则拒绝且现场不变；
 - 重跑纯 Go 练习、退款演示（含移除插件副本后的强制复验）及[离线交换](../docs/命令行与协作手册.md#四离线归档与增量交换)；
-- 在临时引擎库中强制验证 `repository/provenance` 与 `verification/events` 并核对复用，拒绝单边切换 `compat`，检查组合选测不受目录重叠影响，同时逐次注入 `os`、`os/exec`、`store`、`transfer` 违规导入与反向依赖，确认根规则拦截。
+- 在临时引擎库中强制验证 `repository/provenance` 与 `verification/events` 并核对复用，拒绝单边切换 `compat`，检查选测只覆盖目标组合及其相关验证，同时逐次注入 `os`、`os/exec`、`store`、`transfer` 违规导入与反向依赖，确认根规则拦截。
+- 从嵌套布局只读预览同时移动 `selection`、`repository` 和 `boundary`，逐位置核对版本、存储源码和生成转发包的导入。确认工作树与选版不动后，实测单版本验证器草稿。
 
 结果写入 `<out>/summary.json`。失败时先查看 `step` 与 `failure`；输出目录可能含本机路径，分享前请筛选。
 
@@ -93,3 +95,15 @@ be test
 2. 人工审阅确认入口、观察器、委托与文档内容仍符合要求；
 3. 对于 `south_doc.md`，装配脚本（`examples/scripts/python_rates/boundary.py`）会先将文档中唯一的南区引用替换为 `carrier@REF` 并与 `reviewed.json` 中的模板摘要核对，通过后再由使用方固定含本机真实引用的完整文档 SHA-256；
 4. 仅在人工审阅通过后更新 [reviewed.json](../examples/scripts/python_rates/consumer/reviewed.json) 并重跑两种配置。**严禁从候选输出自动刷新清单。**
+
+## 八、Clean 质量诊断
+
+公开检查会独立构建 [Clean](../plugins/clean/README.md)，从其快照重开并对照强制与热跑。`clean` 只给建议，CI 核验的是建议的依据。`review` 的全部必验项须可复用，复用记录不能带入上次耗时。`quality` 在 Atlas 和 Clean 里必须引用同一不可变版本。两者原生导出各自独立，不需要兄弟目录或插件运行时。
+
+在独立目录中用 `be view --snapshot ENGINE_SNAPSHOT --out engine.json` 和 `clean engine.json --at selection/compat --md -` 查看一个真实位置。报告应列出 `command/compat` 这个同版位置及本地使用方，缺少实跑回执时耗时未知。CI 还会向 Clean 的受限位置逐条注入生产和测试导入，核对对应的根规则在运行测试前拒绝草稿。
+
+## 九、解释与隔离调试
+
+`diagnostics` 汇总 [诊断检查](diagnostics.py)。在引擎独立副本只改 `selection/compat`，`be explain` 应解释 `selection/model` 收到的影响，保留另一使用位置并指出 `one_decision`。用单函数模式运行格式判断，随后逐字节核对工作树、历史和证据。每条调试边界都用生产及测试导入分别触发，要求在启动 Go 进程前按原规则名和位置拒绝。
+
+在运价工程分别验证超重、裸实现、过期、恢复失败、错误缓存值和复合错误。对照保留工程的原生 `TestBubbleDebug`，检查桩没有拉入实际缓存实现。在商店工程中验证草稿标记的物理行号，拒绝发布和带副作用的参数，再将观察点替换为空行，核对普通验证可以复用。

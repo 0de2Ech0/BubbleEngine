@@ -2,13 +2,13 @@ package main
 
 import (
 	"encoding/json"
-	"example.org/bubbleengine/internal/provenance"
+	"example.org/bubbleengine/internal/repository/provenance"
 	"fmt"
 	"strings"
 
-	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/repository/transfer"
+	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
@@ -38,6 +38,10 @@ func human(cmd string, r reply) string {
 	tr, transferResult := r.Data.(transfer.TransferReport)
 	receipts, ledger := r.Data.([]provenance.Delivery)
 	switch {
+	case r.OK && cmd == "explain":
+		showExplanation(line, d)
+	case r.OK && cmd == "debug":
+		showDebug(line, d)
 	case r.OK && baselineResult:
 		line("接收库 %s · 历史位置 %d · %d 个已核对引用", base.Source, base.Position, len(base.Known))
 		line("基线 SHA-256  %s", base.SHA256)

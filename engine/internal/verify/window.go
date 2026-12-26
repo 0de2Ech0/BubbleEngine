@@ -1,6 +1,6 @@
 package verify
 
-import "example.org/bubbleengine/internal/model"
+import "example.org/bubbleengine/internal/selection/model"
 
 // One reservation per package (and one for the build) still retires the
 // entire record before a fresh attempt. Only a successful final check can
@@ -10,6 +10,22 @@ type window struct {
 	Current     proof                `json:"current"`
 	Previous    *proof               `json:"previous,omitempty"`
 	Placements  map[string]placement `json:"placements,omitempty"`
+}
+
+// Diagnostic metadata stays with the storage strategy. The ordinary lookup
+// and event replay remain solely responsible for admitting evidence.
+func storedKeys(raw []byte, env string) (current, previous string, foreign bool) {
+	var w window
+	if model.Decode(raw, &w) != nil {
+		return singleKey(raw), "", false
+	}
+	if w.Environment != env {
+		return "", "", true
+	}
+	if w.Previous != nil {
+		previous = w.Previous.Key
+	}
+	return w.Current.Key, previous, false
 }
 
 // Retain at most one earlier, different set of inputs in this environment.

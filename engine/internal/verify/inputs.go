@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func caseName(name, prefix string) bool {
@@ -94,6 +94,13 @@ func requirements(v emit.View, idx Index, id, mode string) ([]string, error) {
 // require a fresh run, even if a previous invocation was successful.
 // Keep go/parser out: ParseFile with a nil source reads from disk directly.
 func unstable(idx Index, id string) string {
+	if pkg, name := untracked(idx, id); pkg != "" {
+		return "untracked effects via " + pkg + " -> " + name
+	}
+	return ""
+}
+
+func untracked(idx Index, id string) (string, string) {
 	for _, pkg := range idx.Units[id].Closure {
 		u := idx.Units[pkg]
 		imports := u.Imports
@@ -111,10 +118,10 @@ func unstable(idx Index, id string) string {
 				"strings", "unicode", "unicode/utf8":
 				continue
 			}
-			return "untracked effects via " + pkg + " -> " + name
+			return pkg, name
 		}
 	}
-	return ""
+	return "", ""
 }
 
 func testKey(unit *Unit, environment, mode string) string {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"example.org/bubbleengine/internal/boundary"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/policy"
 )
 

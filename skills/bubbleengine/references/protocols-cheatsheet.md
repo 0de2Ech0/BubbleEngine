@@ -10,7 +10,7 @@ Quick lookup for Coding Agents. Full normative specs live in `docs/协议/`.
 | `3` | Refusal, argument, input, or execution error (`schema: 1`, `ok: false`, `error`, optional partial `data`) |
 | `1` | Failed to write output |
 
-Note: `Atlas` and `Guard` exit `2` on input errors. `Guard` exits `0` with `blocked: true` when conflict analysis completes normally.
+Note: `Atlas`, `Clean` and `Guard` exit `2` on input or I/O errors. `Clean` findings are advisory-only; `Guard` exits `0` with `blocked: true` when conflict analysis completes normally.
 
 ## Top-Level `observations` (Optional)
 

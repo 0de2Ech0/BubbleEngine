@@ -137,11 +137,14 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 **Available on the current development branch**
 
-- **Position-independent Go packages.** [Preview a move in the engine](engine/docs/cli.md#移动已有组件) with `be plan --move selection=internal/selection --out ../move.json`. A packed component keeps its immutable reference when its parent changes the directory or wiring. BE projects imports for each site and checks test evidence against the actual Go inputs.
+- **Position-independent Go packages.** [Preview a move in the engine](engine/docs/cli.md#移动已有组件) with `be plan --move boundary=internal/types --out ../move.json`. A packed component keeps its immutable reference when its parent changes the directory or wiring. BE projects imports for each site and checks test evidence against the actual Go inputs.
 
 - **Generated documentation.** Each site gets a read-only `*_doc.md`. The root summarizes rules, probes and verifiers. Go uses `be_docs/` to avoid duplicate names and embedded resources. In an older workspace, [preview missing documents](engine/docs/rebuild.md#补齐生成文档) with `be repair-docs --preview`.
 - **Composed engine, consolidated layout & Atlas 4-Bubble plugin.** The engine itself is composed into four subsystems (`selection`, `command`, `repository`, `verification`) with `one_decision` enforcing paired `compat` pins across two independent use sites (`selection/compat` and `command/compat`). Static projects and runnable scripts live under [examples/](examples/README.md); CI and conformance live under [ci/](ci/README.md); [plugins/atlas](plugins/atlas/) separates `entry`, `analysis`, `scan`, and `quality`.
 - **Product handbook, 4 protocol specs, conformance suite & Agent Skill.** See [docs/](docs/README.md), [docs/协议/](docs/协议/README.md), [ci/conformance/run.py](ci/conformance/run.py), and [skills/bubbleengine/](skills/README.md). Protocols 01 and 02 are shipped v1 baselines; 03 (Python `south.Rate` reference) and 04 (rule-level delegation matrix) remain drafts.
+
+- **[Clean](plugins/clean/README.md).** See which consumers share a version, which static dependencies prevent test reuse and where an actual run spent time. This optional plugin reads BE views, detached source and test receipts. It shares the pinned source measurements used by Atlas and has no admission authority.
+- **[Explain a rerun](engine/docs/cli.md#为什么需要重跑) and [debug one call](engine/docs/cli.md#隔离调试).** `be explain` follows changed inputs and capability requirements back to their owners. To see why a partial rate of 7 becomes 17, use `be debug` with an expired-cache stub. Compare actual calls and contract phases, add a scalar `//bed:watch` in a draft or keep a standalone Go project. Only use `--run` with trusted code. Debug traces never count as verification evidence.
 
 We’re also exploring these questions. There’s no release schedule yet.
 
@@ -151,8 +154,6 @@ We’re also exploring these questions. There’s no release schedule yet.
 - **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
 - **Verification and reuse.** Compare incremental checks with full reruns. In projects that share one implementation across many sites, measure how much work it takes to change, verify and roll back a version.
 - **Stabilizing remaining extension protocols.** Core product docs, conformance runner, and official Agent Skills are now in the repository. Remaining protocol work focuses on freezing [Protocol 03](docs/协议/03-语言适配器与入口覆盖协议.md) (after a second real non-Go port) and [Protocol 04](docs/协议/04-平台隔离核验接口.md) (after platform-specific OS isolation proofs).
-- **Official Clean quality plugin.** Separate quality diagnostics from `Atlas` into a read-only plugin that consumes `be view` and `observations` for Clean Architecture, Clean Code and Clean Test recommendations without adding admission overhead to the kernel.
-- **Boundary-level debugging.** Explore failure attribution across contract phases, single-Bubble partial expansion (minimal type closure, stubbed `need` ports, toggleable contract wrappers and handoff to native debuggers), and pure `BED` debug statements that run only in debug mode and are stripped with preserved line numbers on release export.
 - **Community directions.** See [Contributing](CONTRIBUTING.md) for core boundaries, non-goals and areas open to community contributors, including macOS host testing and maintenance, incremental adoption for legacy codebases, additional language adapters, policy packs, platform sandboxes, IDE plugins and external automation tools.
 
 If there’s demand, we’ll also test a third build target, benchmark large checkouts and measure the overhead of tracing calls and isolating components.

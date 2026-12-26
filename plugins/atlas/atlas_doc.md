@@ -3,7 +3,7 @@
 # atlas
 
 - at: `.`
-- ref: `atlas@25c2b3a24ac479a01c174d7c48dca6097cb2e59b357114472fb2dffee3645238`
+- ref: `atlas@8078c7875e30b9ab975e24d5fb4cc0f418d84060035ebcc11985bb2e6ffb69e2`
 - composite
 
 Offline handoffs and checkout review for BE views.
@@ -12,8 +12,8 @@ Offline handoffs and checkout review for BE views.
 
 - `analysis` in `internal/analysis` → `analysis@937192439dee31d6d9ca4554420c1be1b853ee7201764744086253a000acfd09` (open: false)
 - `scan` in `internal/scan` → `scan@3ed06cba513ff764947aac21cc1a43a27196a0d14f1f95f0b7452cd0d4a0d084` (open: false)
-- `quality` in `internal/quality` → `quality@a549f4de60302cdc67c440ec2351ed7b99a3b16515ad56660a77fa1faabe4360` (open: false)
-- `entry` in `.` → `entry@c7a27c8c4ff89d29833a7bd16af1acd49387eb779746a48016866dd75db2be61` (open: false)
+- `quality` in `internal/quality` → `quality@2f9300439e26b7fac4f97487562d2cfa3895d6e8d976d5aaec1d00b20e2d666c` (open: false)
+- `entry` in `.` → `entry@3d1d347476e4dc84c0c2847c42248578db0fc720ccb2d40baef3a96308cd28ce` (open: false)
 
 ## Wiring
 

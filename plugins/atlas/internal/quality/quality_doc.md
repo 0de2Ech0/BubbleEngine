@@ -3,7 +3,7 @@
 # quality
 
 - at: `quality`
-- ref: `quality@a549f4de60302cdc67c440ec2351ed7b99a3b16515ad56660a77fa1faabe4360`
+- ref: `quality@2f9300439e26b7fac4f97487562d2cfa3895d6e8d976d5aaec1d00b20e2d666c`
 - Go package: `quality`
 
 Measure supplied Go source and describe consumer-selected negative cases.

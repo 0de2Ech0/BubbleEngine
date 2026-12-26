@@ -3,7 +3,7 @@
 # tree
 
 - at: `tree`
-- ref: `tree@9078a4cd1776526851fde078be7be730cde73fb74908fa3f2678ec7e636c490b`
+- ref: `tree@43923a0d3a9f77a07a340077254bfbc1ec9596b5c91be105908af08a17060faf`
 - Go package: `tree`
 
 Read a draft without unselected edits, and compare file states.

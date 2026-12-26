@@ -35,8 +35,10 @@ def check(out, tool, cli, run, require):
     out.mkdir()
     lib = out / "lib"
     version, = (s for s in (ROOT / "engine/go.mod").read_bytes().splitlines() if s.startswith(b"go "))
+    checksum = b"example.org/unused v1.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
     for name, data in {
         "go.mod": b"module example.org/lib\n\n" + version + b"\n",
+        "go.sum": checksum,
         "unit/unit.go": b'package unit\nconst Amount = "50"\n',
         "bill/bill.go": BILL,
         "bill/bill_test.go": TEST,
@@ -79,6 +81,15 @@ def check(out, tool, cli, run, require):
     require(packed["ref"] == plan["candidate"] and packed["root"] == baseline, "pack moved selection")
     change(shop, "packed", "--portable", packed["ref"])
     selected = positions(be(shop, "offers", "view"))
+    implicit, explicit = out / "implicit.proposal", out / "explicit.proposal"
+    be(shop, "implicit", "plan", "--relocate", "low=discount", "--out", implicit)
+    be(shop, "explicit", "plan", "--relocate", "low=discount:discount", "--out", explicit)
+    require(implicit.read_bytes() == explicit.read_bytes(), "equivalent directories produced different proposals")
+    conflict = out / "conflict.proposal"
+    bad = cli(tool, shop, "conflict", "plan", "--relocate", "south=counter",
+              "--relocate", "high=tariff", "--out", conflict, reject=True)
+    require("duplicate link edit at ./south.Rate" in bad["error"] and not conflict.exists()
+            and be(shop, "unchanged-shop", "status")["root"] == selected["."], "shared wire conflict")
     original = json.loads(run(shop, "go", "run", "./cmd/shop", "2400"))
     change(shop, "rewire", "--link", ".:south.Rate=low.Rate")
     rewired = positions(be(shop, "rewired", "view"))
@@ -132,6 +143,7 @@ def check(out, tool, cli, run, require):
     (host / "cmd").mkdir(parents=True)
     (host / "empty").mkdir()
     (host / "go.mod").write_bytes(b"module example.net/shop\n\n" + version + b"\n")
+    (host / "go.sum").write_bytes(b"")
     (host / "cmd/main.go").write_bytes(b"package main\nfunc main() {}\n")
     (host / "empty/empty.go").write_bytes(b"package empty\n")
     install(host, "host", "store")
@@ -142,7 +154,12 @@ def check(out, tool, cli, run, require):
                       b'b "example.net/shop/east/quotes")\nfunc main(){fmt.Println(a.Label(), b.Label())}\n')
     change(host, "entry", "--file", "cmd:main.go=" + str(entry),
            "--target", ".:a=west/bill", "--target", ".:b=east/price")
-    entered = positions(be(host, "mounted", "view"))
+    both = be(host, "mounted", "view")
+    entered = positions(both)
+    digest = hashlib.sha256(checksum).hexdigest()
+    require(entered["west"] == first and entered["east"] == after["root"] and
+            all(both["sources"][root]["go.sum"]["sha256"] == digest for root in (first, after["root"]))
+            and not any(host.glob("*/go.sum")), "mounted library checksum files must stay in their versions")
     change(host, "nest", "--relocate", "east=west/branch:second")
     view = be(host, "nested", "view")
     mounted = positions(view)
@@ -150,7 +167,9 @@ def check(out, tool, cli, run, require):
             ref == mounted["west/bill"] == mounted["west/branch/price"], "rebuilt a pinned component")
     native = out / "native"
     be(host, "native", "export", native)
-    require(list(native.rglob("go.mod")) == [native / "go.mod"] and not (native / ".bubble").exists(),
+    require(list(native.rglob("go.mod")) == [native / "go.mod"]
+            and list(native.rglob("go.sum")) == [native / "go.sum"] and (native / "go.sum").read_bytes() == b""
+            and not (native / ".bubble").exists(),
             "nested module or metadata leaked")
     run(native, "go", "vet", "./...")
     run(native, "go", "test", "-count=1", "./...")

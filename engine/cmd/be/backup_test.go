@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/repository/transfer"
 )
 
 func TestArchiveCommandsDoNotRunProjectCode(t *testing.T) {

@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 
+	"example.org/bubbleengine/cmd/be/internal/bed"
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
-	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/repository/store"
+	"example.org/bubbleengine/internal/selection/model"
 	"example.org/bubbleengine/internal/tree"
 	"example.org/bubbleengine/internal/verify"
 )
@@ -108,6 +110,19 @@ func selectedDrafts(r *store.Repo, old emit.View, names, options []string, publi
 			}
 			if publishing && len(d.Changed) == 0 {
 				return nil, fmt.Errorf("%s: no edits", at)
+			}
+			// Only a native draft has a debug overlay. Fixed inputs and
+			// publication always use the unmodified, reviewed bytes.
+			opts := bySlot[at]
+			if !publishing && len(d.Changed) > 0 && !slices.Contains(opts, "--from") && !slices.Contains(opts, "--snapshot") && !slices.Contains(opts, "--portable") {
+				p, err := old.Root.Find(at)
+				if err != nil {
+					return nil, err
+				}
+				d.Asset, err = bed.StripTree(r.DB, d.Asset, p.Bubble)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", at, err)
+				}
 			}
 			choices[at] = r.DB.Put(d.Asset)
 		}

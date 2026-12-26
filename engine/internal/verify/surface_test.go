@@ -6,7 +6,7 @@ import (
 
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestStableInterfaceIncludesReachableTypes(t *testing.T) {

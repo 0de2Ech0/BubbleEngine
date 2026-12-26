@@ -35,7 +35,7 @@ During development toward 0.7, Codex also implemented and tested the first-use e
 
 ### Project name
 
-BubbleEngine is abbreviated as BE. Its components are called Bubbles, its command is `be`, and its accompanying tools include Atlas and Guard.
+BubbleEngine is abbreviated as BE. Its components are called Bubbles, its command is `be`, and its accompanying tools include Atlas, Clean and Guard.
 
 When describing provenance or compatibility, name the tools and versions you used. For example, “This project uses BubbleEngine to export Go source.” If you maintain an independent project, identify its maintainers and avoid implying official endorsement, operation or support.
 
@@ -74,7 +74,7 @@ Tiange Xia ([@0de2Ech0](https://github.com/0de2Ech0)) 发起了 BubbleEngine 项
 
 ### 项目名称
 
-BubbleEngine 简称 BE，组件称 Bubble，命令为 `be`。Atlas 与 Guard 是随源码一同提供的工具。
+BubbleEngine 简称 BE，组件称 Bubble，命令为 `be`。Atlas、Clean 与 Guard 是随源码一同提供的工具。
 
 描述来源和兼容性时，可按实际情况写明所用工具及版本，例如“本项目使用 BubbleEngine 导出 Go 工程”。独立开发或维护的项目请标明自己的维护方，避免造成官方认可、运营或支持的误解。
 

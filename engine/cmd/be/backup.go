@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/repository/transfer"
 )
 
 func archiveCommand(cmd string, args []string) (any, error) {

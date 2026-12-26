@@ -6,7 +6,7 @@ import (
 
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // One binding describes one action. Only its owner chooses the order.

@@ -5,7 +5,7 @@ import (
 	"maps"
 	"strings"
 
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Team is repository-local. Neither credentials nor authority are Bubble
@@ -38,6 +38,11 @@ func (g Grant) TestBound() string {
 // original local/unrestricted behavior.
 func Allows(limit, need string) bool {
 	return limit == "" || limit == "unknown" || need == "pure" || limit == need
+}
+
+// ValidLimit recognizes an explicit bound in team grants and advisory queries.
+func ValidLimit(limit string) bool {
+	return limit == "pure" || limit == "read" || limit == "report" || limit == "unknown"
 }
 
 type Assignment struct {
@@ -100,7 +105,7 @@ func (t Team) Change(by, name, action string, g Grant) (Team, error) {
 	t.Members = maps.Clone(t.Members)
 	current, ok := t.Members[name]
 	for _, limit := range []string{g.Limit, g.TestLimit} {
-		if limit != "" && limit != "pure" && limit != "read" && limit != "report" && limit != "unknown" {
+		if limit != "" && !ValidLimit(limit) {
 			return Team{}, fmt.Errorf("expected pure, read, report or unknown effect limit")
 		}
 	}

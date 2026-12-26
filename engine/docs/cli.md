@@ -21,6 +21,8 @@
 | 查看位置 | `be inspect north`、`be releases shipping` | 固定版本、实际连线、内外部挂载、使用位置与发布批次 |
 | 查看工作树 | `be status --files`、`be where north/shipping.go` | 修改、缺失、被改动的生成段、未受管路径及文件归属 |
 | 预览草稿 | `be read north`、`be test --draft north` | 限定读入一个位置，其余使用已选版。测试范围默认整个项目 |
+| 查重跑和拒绝原因 | [`be explain`](#为什么需要重跑) | 对照输入摘要、依赖路径、能力上限与要求持有者 |
+| 隔离一个端口 | [`be debug --at north.Quote --args '[100]' --stub 'Rate=[8]' --run`](#隔离调试) | 在商店练习里分辨前置拒绝、实现失败、后置违约和恢复结果 |
 | 单独发布 | `be publish north` | 返回 `ref`。组合实现加 `--tree` 才读其子树 |
 | 明确增加文件 | `be publish north --add north:notes.md` | 文件名相对归属位置，可多次指定。缺少受管文件会拒绝 |
 | 更换架构实现 | `be publish north --from <仓库根目录>/examples/projects/shipping/composite.json` | 先用 `be test --draft north --from <仓库根目录>/examples/projects/shipping/composite.json` 核实新实现。发布也可用 `--snapshot 文件` |
@@ -77,6 +79,78 @@ be --human target --snapshot project.bubble --for linux/amd64 --test
 
 顶层必验按用例统计，实跑与复用还包含子测试事件，不能直接相加。证据复用按包的实际依赖闭包判断。构建和每个包各自最多保留同一环境下两套不同输入的成功记录。命中不延长顺序，执行前整项撤下，拒绝、取消和过期不得恢复旧成功。强制重验不读取旧结果。依赖 `os`、`time`、`go/parser` 或未归类的包时，相关测试会重跑。例如 `parser.ParseFile` 的源码参数为 `nil` 时能直接读文件，即使调用者没有导入 `os`。只用解析器处理内存字节的包也按这个保守规则处理。可信工程须保证可复用测试在固定输入下可重复，不依赖临时路径、调度顺序或隐含时钟。主动复验这类行为时使用 `--force`。
 
+## 为什么需要重跑
+
+`be explain` 只读分析当前根。`ok=true` 表示诊断成功，即使候选含有冲突也不表示准入。它不执行项目、预留验证、写入证据或移动选版。示例在运价工程中执行。
+
+```text
+be --human explain --at north --quick --limit pure
+be explain --at counter --draft north
+be explain --plan ../change.json
+be explain --from FULL_ROOT_REF
+```
+
+- `--draft SLOT` 只代入一个位置的已有手写文件。`--plan FILE` 代入当前提案。二者都以当前选择为基线。`--from REF` 从指定旧根对照当前选择。三个选项互斥，缺少基线时不反推旧源码。
+- `reuse.forecast` 与测试使用同一计划及证据回放判定。`--at` 和 `--quick` 沿用测试范围。`reuse.packages` 给出当前证据状态、未追踪依赖路径和两侧有效输入的摘要差异。`via` 仅第一跳可经过测试导入。`reuse.shared` 列出模块、供应目录或原生输入等共享差异。`previousKeyHeld` 只说明本环境下的对照键仍在记录中，不能证明原事件有效。比较差异并非对缓存历史的猜测。
+- `bindings` 标明实际位置和要求持有者。`architecture` 始终列全项目静态检查，含缺失绑定和禁令的命中位置。`withdrawals`、`lost` 和 `beforeConflict` 提示撤回与操作前置条件。`capabilities.conflicts` 展示位置的生产或测试需求、上限和可达路径。`changeConflict` 另按本次变动检查，未改动的位置可能只出现在前一列。
+- 个人工作库可用 `--limit` 与 `--test-limit` 假设 `pure`、`read`、`report` 或 `unknown` 上限。测试默认继承生产上限。受管工程只使用本人当前授权，不接受这两个覆盖参数或 `--draft`。诊断不会发放权限。涉及外部效果的判断是静态保守分析。
+
+## 隔离调试
+
+在个人工作库中选择一个 Go 位置。`--at SLOT.GIVE` 取该 Bubble 的活动生产源码和当前使用位置的运行契约。`need` 调用在连线处截断，恢复端口也用桩。`--raw` 跳过这一层的运行契约，保留相同的桩。`--func SLOT.NAME` 直接取一个手写函数、它引用的本包声明和所需的桩，自动使用裸实现。根位置写成 `self.NAME`。
+
+### 区分失败和恢复
+
+在运价练习中，区域 1 的承运方返回部分金额 7 和 `busy`。在 PowerShell 7 或 Bash 中逐条执行。
+
+```sh
+be --human debug --at north.Rate --args '[1,50001]' --run
+be --human debug --at north.Rate --args '[1,300]' --raw --run
+be --human debug --at north.Rate --args '[1,300]' --stub 'cache.Last={"values":[0],"failure":"expired"}' --run
+be --human debug --at north.Rate --args '[1,300]' --stub 'cache.Last={"values":[9],"failure":"no_route"}' --run
+be --human debug --at north.Rate --args '[1,300]' --stub 'cache.Last=[-4]' --run
+```
+
+| 观察点 | `trace.outcome` | 实现调用次数 | 最终金额和原因 |
+|---|---|---:|---|
+| 超过 50 kg | `before` | 0 | 返回零值。`north` 持有的 `weight` 拒绝输入 |
+| 裸实现 | `implementation` | 1 | 7 和直接公开失败 `busy` |
+| 缓存过期 | `returned` | 2 | 首次调用后重试一次。根允许 `expired` 继续到默认值 17 |
+| 缓存无路线 | `on_failure` | 2 | 保留 7，返回业务失败与恢复失败两个原因 |
+| 缓存返回负数 | `after` | 2 | 保留 -4，由 `north` 持有的 `nonnegative` 拒绝 |
+
+省略 `--human` 可读 JSON。先看 `ok`。诊断成功时，`data.advisory` 为真，执行过才有 `trace`。即使 `ok=true`，目标仍可能返回错误或触发 `panic`。查看 `args`、`values`、`error`、`failure` 和 `calls`。`events` 按发生顺序列出判定的 `owner`、`rule`、`phase`、`attempt`，以及实际调用、部分结果、桩或观察值。轨迹最多保留 1,024 条，超过时 `truncated=true`。`elapsedNs` 包括记录开销，受时钟精度限制，只供排查。编译失败、无效输入或超时使诊断失败。
+
+### 设桩和交给原生工具
+
+`--args` 是按参数顺序给出的 JSON 数组。支持标量和普通数据，如切片、公开字段结构及字符串键的映射。使用 `--run` 时必须提供所有实参。可重复传 `--stub NAME=JSON`，每个名字只能出现一次。名字取本地 `need` 或恢复端点的完整位置。数组给出末尾 `error` 之前的各项返回值。对象用 `values` 加 `failure` 注入提供方声明的直接公开失败，或用 `error` 注入普通错误。字符串 `"expired"` 本身不会触发按类别授权的恢复。未配置的桩返回类型零值及空错误，轨迹中标为 `zero`。
+
+```sh
+be debug --func counter.Pair --args '[1,300]' --stub 'North={"values":[4],"failure":"busy"}' --stub 'South=[9]' --out ../pair-debug
+cd ../pair-debug
+go test -count=1 -run '^TestBubbleDebug$' -v ./counter
+```
+
+`--out` 只写到项目外的新目录，不编译或执行。只生成时可省略 `--args`，原生入口使用类型零值。类型由原生编译器和执行前的解码检查。`data.command` 给出复跑命令，也可用 IDE 或 Delve 调试 `TestBubbleDebug`。同时传 `--run` 会先在独立临时目录编译和执行，成功后再保留原始调试工程。只想试跑时省略 `--out`。`--timeout 45s` 限制编译和调用的总时间，默认 45 秒。进程输出上限为 1 MiB。
+
+**只在可信工程中执行。** 调试闭包隔开组件调用，进程仍有本机用户权限。目标代码可以读写文件、访问网络或产生其他副作用。独立目录、原生测试、参数和轨迹可能含业务数据。请妥善保管。受管工程拒绝 `debug`。诊断不访问验证证据，也不执行整库门禁。回到原项目后仍需测试、预览发布和采用。
+
+### BED 草稿观察点
+
+在商店练习的 `north/shipping.go` 中，在 `return Rate(amount)` 前单独插入一行 `//bed:watch amount, free`。保留原有代码。它是合法的 Go 行注释。
+
+```sh
+be --human debug --at north.Quote --draft north --args '[100]' --stub 'Rate=[8]' --run
+be test --draft north --at north --quick
+be publish north --preview
+```
+
+第一条在物理行号处记录 `100` 和 `false`。第二条只验证把注释行置空后的草稿，保留换行，工作文件不变。第三条会因标记残留拒绝。将标记行改成空行，再次测试和预览。只有普通验证产生的证据可按相同输入复用。
+
+- `--draft` 必须与调试位置相同，读取该处已有的手写文件。省略它时只看固定选版。`test` 和 `explain` 的原生草稿也使用去标记后的源码。外部配方和固定快照不做这种替换。
+- `//bed:` 和 `// bed:` 是保留行注释。仅允许在生产源码的独立语句行写 `watch` 和互不重复的名字。调用、赋值、下标和自增都会拒绝。调试编译时检查名称和类型，只读布尔、字符串、整数、浮点数及其命名类型，不调用这些值的格式化方法。长期观测请使用正式观察器。
+- [半展开范围](model.md#隔离工程的边界)限于无外部模块依赖的 Go 工程。依赖其他包的全局变量、任意函数体、复杂投影、泛型入口或自定义 JSON 编解码时，改用完整导出工程做原生调试。
+
 ## 一份提案里做几件事
 
 想让商店同时增加渠道和指定测试，可从已选区域复制一个位置，再把已有契约复制给新目标。以下命令假定商店已有 `north_refund`。所有文档写到工作目录之外的新路径。
@@ -94,19 +168,19 @@ be change ../complete.json --preview
 
 已有架构监督的撤回、替换或筛选条件变化还需单独确认。先核对 `withdrawals` 和 `withdrawDigest`。确认时给对应正式命令增加 `--withdraw DIGEST`。受管项目由当前所有者复核时确认。变更基线后重新预览，不沿用旧摘要。`published/1` 等规则仍按当前选择裁决。
 
-`be view --out ../current.json` 输出固定选择的只读视图。可选 `--plan FILE`、`--from REF --to REF`。无工作库时用 `be view --snapshot NEW --before OLD --out ../diff.json`，不假定存在任何历史测试证据。Atlas 可读取视图生成离线页和本地评阅摘要。Guard 从视图生成与手工同格式的提案。验证、发布、采用、回退均无需安装这两个程序。
+`be view --out ../current.json` 输出固定选择的只读视图。可选 `--plan FILE`、`--from REF --to REF`。无工作库时用 `be view --snapshot NEW --before OLD --out ../diff.json`，不假定存在任何历史测试证据。Atlas 可读取视图生成离线页和本地评阅摘要。Guard 从视图生成与手工同格式的提案。Clean 可结合独立签出与实际测试回执提供质量建议。验证、发布、采用、回退均无需安装这些插件。
 
 ## 移动已有组件
 
 引擎快照已封装。用支持 `targets` 的本版 BE 在独立目录打开快照后，可以只读预览一次重排。提案文件和视图都放在工作库之外。
 
 ```text
-be plan --move selection=internal/selection --move repository=internal/repository --move boundary=internal/types --out ../move.json
+be plan --move selection=internal/choices --move repository=internal/storage --move boundary=internal/types --out ../move.json
 be view --plan ../move.json --out ../move-view.json
 be change ../move.json --preview
 ```
 
-检查 `changes` 中的 `beforeDir` 和 `afterDir`、`writes`、`publicChanges`、`architecture`、`claims` 与 `forecast`。上例应只有根更换引用。外部 Go 调用者可能需要更新导入。确认可接受后再按上一节用 `--confirm` 或 `--stage` 提交整个提案。预览期间工作树保持原样。
+检查 `changes` 中的 `beforeDir` 和 `afterDir`、`writes`、`publicChanges`、`architecture`、`claims` 与 `forecast`。上例只更换根引用。例中 `selection/model` 的目录从 `internal/selection/model` 变为 `internal/choices/model`，导入的 `boundary` 包也移到 `internal/types`。对照视图与 `previous`，各子位置的 `ref` 和 `sources` 应保持一致。外部 Go 调用者可能需要更新导入。确认可接受后再按上一节用 `--confirm` 或 `--stage` 提交整个提案。预览期间工作树保持原样。
 
 | 提案选项 | 含义 |
 | --- | --- |
@@ -114,6 +188,10 @@ be change ../move.json --preview
 | `--relocate OLD=NEW[:DIR]` | 把固定引用放进已有组合下的新位置。省略目录会保留原 `dir` 声明，原来使用默认目录时随新位置名变化。同步更新覆盖该位置的目标和同父级的直接连线 |
 | `--target OWNER:NAME=SLOT`、`--untarget OWNER:NAME` | 在 `OWNER` 的名字表中声明、更换或移除一个目标。右侧位置相对于 `OWNER`。首次声明会开启独立作用域 |
 | `--link OWNER:NEED=GIVE`、`--unlink OWNER:NEED` | 按需求端编辑父级连线。例如 `--link .:south.Rate=low.Rate` |
+
+显式指定与新槽名相同的目录会清除 `dir` 声明。若 `low` 原来使用默认目录，`--relocate low=discount` 和 `--relocate low=discount:discount` 生成相同的提案。若原来指定了其他目录，只有前一种写法会保留它。
+
+同一条连线两端的兄弟槽位不能在一次提案中同时用 `--relocate` 改名。两端会各自改写原连线，`be plan` 以 `duplicate link edit` 拒绝。可以先改一端，采用后按新根再改另一端。若必须一起变更，请显式编写槽位、目标和连线的变更，让每条连线只编辑一次。
 
 跨父级移入、移出时要显式处理两侧接线和使用方的挂载。移动不能把已有目标带出其声明范围。编辑都以原选择为基线。`--file` 的新 Go 文件使用提案完成后的原生导入，可以和 `--target`、`--move` 在同一提案中使用。`--from` 已载入的提案文件内容保留其存储表示。重复版本的去向有歧义时，视图保留新增与删除两条记录。未改位置名的目录调整始终按该位置对比。
 

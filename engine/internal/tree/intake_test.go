@@ -8,7 +8,7 @@ import (
 
 	"example.org/bubbleengine/internal/emit"
 	"example.org/bubbleengine/internal/fixture"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func TestGoIntakeKeepsBytesAndRequiresExplicitPlan(t *testing.T) {
@@ -109,6 +109,7 @@ func TestStandalonePackageRetainsIdentityWhenNested(t *testing.T) {
 	db, root := fixture.NativeMinimal()
 	child := model.Bubble{ID: "calculator", Go: "calc", Files: map[string][]byte{
 		"go.mod":  []byte("module example.org/calc\n\ngo 1.27.5\n"),
+		"go.sum":  []byte("retained checksum\n"),
 		"calc.go": []byte("package calc\nfunc Double(n int)int{return n*2}\n"),
 	}}
 	pinned := db.Put(child)
@@ -132,6 +133,23 @@ func TestStandalonePackageRetainsIdentityWhenNested(t *testing.T) {
 	}
 	if got, _ := db.At(d.Ref, "calc"); got != pinned {
 		t.Fatal("lost original project identity")
+	}
+	editFile(t, dir, "calc/calc.go", []byte("package calc\nfunc Double(n int)int{return 2*n}\n"))
+	draft, err := ReadDraft(dir, v, "calc")
+	if err != nil || draft.Ref == pinned || len(draft.Changed) != 1 || draft.Changed[0] != "calc/calc.go" {
+		t.Fatal("wrong child draft", draft, err)
+	}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if !bytes.Equal(draft.Asset.Files[name], child.Files[name]) {
+			t.Errorf("editing calc.go lost the mounted %s", name)
+		}
+	}
+	if _, ok := v.Files["calc/go.sum"]; ok {
+		t.Error("child checksum file escaped into the host")
+	}
+	editFile(t, dir, "calc/go.sum", []byte("untracked\n"))
+	if _, err := ReadSelection(dir, v, "calc", db, false, []string{"calc:go.sum"}); err == nil || !strings.Contains(err.Error(), "calc/go.sum") {
+		t.Errorf("expected --add to refuse replacing a mounted input, got %v", err)
 	}
 	child.Files["go.mod"] = []byte("module example.org/calc\nrequire example.org/x v1.2.3\n")
 	b.Slots[len(b.Slots)-1].Ref = db.Put(child)

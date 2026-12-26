@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // MissingDocs recognizes only absent, generated Markdown. In particular,

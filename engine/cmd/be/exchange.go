@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"example.org/bubbleengine/internal/store"
-	"example.org/bubbleengine/internal/transfer"
+	"example.org/bubbleengine/internal/repository/store"
+	"example.org/bubbleengine/internal/repository/transfer"
 )
 
 func exchangeCommand(r *store.Repo, cmd string, args []string) (any, error) {

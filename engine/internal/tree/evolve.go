@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // ReadTree is opt-in. An ordinary "publish unit" cannot absorb a pending
@@ -149,7 +149,9 @@ func ReadSelection(dir string, view emit.View, at string, db model.Catalog, desc
 				return Draft{}, err
 			}
 			file := path.Join(p.Dir, name)
-			if !available[file] || path.Base(name) == "zz_bubble.go" || path.Base(name) == "zz_bubble_test.go" ||
+			// An untracked path can still name a stored, unprojected input.
+			_, owned := p.Files[name]
+			if owned || !available[file] || path.Base(name) == "zz_bubble.go" || path.Base(name) == "zz_bubble_test.go" ||
 				(strings.HasSuffix(name, ".go") && (p.Go == "" || path.Dir(name) != ".")) {
 				return Draft{}, fmt.Errorf("%s: not an available new file for %s", file, owner)
 			}

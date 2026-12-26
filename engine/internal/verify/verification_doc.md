@@ -3,14 +3,14 @@
 # verification
 
 - at: `verification`
-- ref: `verification@8ab9b03fbe9fc07067e73226235545acd30d426b20e7a117ce9a7f6e45ec5bfe`
+- ref: `verification@736dccb81c9e6927ef182d1ba47da12c7ed08bb5c431ff970c6e52d672f53215`
 - composite
 
 Combine the verification driver with deterministic Go event analysis.
 
 ## Slots
 
-- `verify` in `.` → `verify@868c5e6912f504f951cc78e96f0ebe3e193fe644077f257ba0bdc0193edf7aa7` (open: false)
+- `verify` in `.` → `verify@5a3611dc01a6d73bd547e91be917719d055cd3951018095f796a57a786990167` (open: false)
 - `events` in `events` → `events@fdd1817f2cd74f938fe8164a89b2f04c1b9476796c2aecd7cf486bf8463b7b04` (open: false)
 
 ## Wiring

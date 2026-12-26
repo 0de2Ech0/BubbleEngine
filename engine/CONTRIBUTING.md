@@ -12,7 +12,7 @@
 
 1. 从[源码导航](docs/model.md)找到作决定的组件。先写失败用例，记录失败位置。兼容替换要保留位置、接线和使用方要求。
 2. 在恢复出的模型工程里修改手写源码和测试。对本次修改的 Go 文件执行 `gofmt`。新增文件须在发布时显式指定归属，例如 `be publish selection/compat --add selection/compat:choice_extra_test.go`。
-3. 运行 `go test -count=1 ./internal/compat` 之类的定向测试，再执行 `go build ./...`、`go vet ./...` 与 `go test -count=1 ./...`。支持竞态检测的平台用合适的 C 编译器，启用 cgo 后运行 `go test -race -count=1 ./...`。
+3. 运行 `go test -count=1 ./internal/selection/compat` 之类的定向测试，再执行 `go build ./...`、`go vet ./...` 与 `go test -count=1 ./...`。支持竞态检测的平台用合适的 C 编译器，启用 cgo 后运行 `go test -race -count=1 ./...`。
 4. 用可信工具执行 `be test --at selection/compat --draft selection/compat`，检查 `be publish selection/compat --preview`。发布后确认选版保持，再按[联合选版步骤](docs/model.md#从使用位置看四个组合)让两处同时采用完整引用。引擎根会拒绝单边切换。构建包含提供方自有返回类型的接线时，用本版源码构建工具，早期工具可能报告 `unresolved signature`。
 5. 对行为变化，保留一次真实 CLI 复现、原生交付复验和回退结果。变更恢复协议时需要覆盖写入中断和后续用户编辑。变更增量判断时要在等价副本上比较 `--force`，确认实际用例、失败位置和生效选择。
 

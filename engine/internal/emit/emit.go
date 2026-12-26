@@ -13,8 +13,8 @@ import (
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/gosyntax"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 type File struct {
@@ -31,8 +31,15 @@ type Projection string
 const (
 	NativeOnly   Projection = "go-v1"
 	AdjacentDocs Projection = "go-docs-v1"
-	Current      Projection = "go-docs-v2"
+	NestedSums   Projection = "go-docs-v2"
+	Current      Projection = "go-docs-v3"
 )
+
+// Both layouts support logical imports and protect embedded assets.
+// The older one also exported a mounted library's go.sum.
+func (p Projection) portable() bool {
+	return p == NestedSums || p == Current
+}
 
 type View struct {
 	Target Target
@@ -54,7 +61,7 @@ func RenderFor(db model.Catalog, root string, target Target) (View, error) {
 }
 
 func (layout Projection) RenderFor(db model.Catalog, root string, target Target) (View, error) {
-	if layout != Current && layout != NativeOnly && layout != AdjacentDocs {
+	if !layout.portable() && layout != NativeOnly && layout != AdjacentDocs {
 		return View{}, fmt.Errorf("unsupported export projection %q", layout)
 	}
 	if _, _, err := target.Pair(); err != nil {
@@ -83,15 +90,19 @@ func render(db model.Catalog, plan policy.Plan, target Target, layout Projection
 	tree := plan.Root
 	v := View{Target: target, Plan: plan, Files: map[string]File{}, owners: map[string]string{}}
 	err := v.Walk(func(p *graph.Position) error {
+		header, hasModule := p.Files["go.mod"]
+		mounted := p != tree && hasModule
+		if mounted {
+			_, deps, err := Module(header)
+			if err != nil || deps || p.Go == "" && len(p.Targets) == 0 || p.Go == "main" || p.Dir == "." {
+				return fmt.Errorf("%s: only standalone library packages without module dependencies can be mounted", p.Path)
+			}
+		}
 		for _, name := range model.Keys(p.Files) {
 			data := p.Files[name]
-			if name == "go.mod" && p != tree {
-				_, deps, err := Module(data)
-				if err != nil || deps || p.Go == "" && len(p.Targets) == 0 || p.Go == "main" || p.Dir == "." {
-					return fmt.Errorf("%s: only standalone library packages without module dependencies can be mounted", p.Path)
-				}
-				// Keep the original module header in the immutable asset.
-				// Its occurrence is built within the consuming Go module.
+			// Only the host module participates in a build. Keep both inputs
+			// in the library version, including empty or stale checksums.
+			if mounted && (name == "go.mod" || layout == Current && name == "go.sum") {
 				continue
 			}
 			if !model.SafeName(name) || (strings.HasSuffix(name, ".go") && (p.Go == "" || path.Dir(name) != ".")) {
@@ -119,7 +130,7 @@ func render(db model.Catalog, plan policy.Plan, target Target, layout Projection
 	docs := docLayout{projection: layout}
 	native := make(map[*graph.Position]map[string]string)
 	if err = v.Walk(func(p *graph.Position) error {
-		if p.Packages != nil && layout != Current {
+		if p.Packages != nil && !layout.portable() {
 			return fmt.Errorf("%s: logical targets require the current projection", p.Path)
 		}
 		if p.Effect == "report" {

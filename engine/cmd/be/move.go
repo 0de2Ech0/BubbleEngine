@@ -7,8 +7,16 @@ import (
 	"strings"
 
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
+
+// An explicit default must yield the same slot bytes as the implicit one.
+func slotDir(id, dir string) string {
+	if dir == id {
+		return ""
+	}
+	return dir
+}
 
 // Both operations expand to ordinary, reviewable before/after edits.
 // No source bytes, consumer obligations or authority move implicitly.
@@ -37,10 +45,7 @@ func planMove(p *model.Proposal, root *graph.Position, op, arg string) error {
 		if value != "." && !model.SafeName(value) {
 			return fmt.Errorf("%s: unsafe directory %q", at, value)
 		}
-		next.Dir = value
-		if value == old.ID {
-			next.Dir = ""
-		}
+		next.Dir = slotDir(next.ID, value)
 		add(from, &old, &next)
 		return nil
 	}
@@ -62,6 +67,7 @@ func planMove(p *model.Proposal, root *graph.Position, op, arg string) error {
 		}
 		next.Dir = dir
 	}
+	next.Dir = slotDir(next.ID, next.Dir)
 	add(from, &old, nil)
 	add(to, nil, &next)
 	// A rename can retain an existing local wire. A new assembly boundary

@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 type Draft struct {
@@ -172,10 +173,10 @@ func readFiles(dir string, view emit.View, at string) (Draft, error) {
 		return Draft{}, err
 	}
 	b := p.Bubble
+	// Start with the stored inputs. Mounted module metadata has no host
+	// file to read back. Overlay only edits to visible handwritten files.
 	b.Files = make(map[string][]byte, len(p.Files))
-	if header, ok := p.Files["go.mod"]; ok && p != view.Root {
-		b.Files["go.mod"] = header
-	}
+	maps.Copy(b.Files, p.Files)
 	edits := []string{}
 	for _, name := range model.Keys(view.Files) {
 		file := view.Files[name]
@@ -197,12 +198,8 @@ func readFiles(dir string, view emit.View, at string) (Draft, error) {
 			if err != nil {
 				return Draft{}, err
 			}
-			edits = append(edits, name)
-		} else if !file.Generated {
-			data = p.Files[file.Name]
-		}
-		if !file.Generated {
 			b.Files[file.Name] = data
+			edits = append(edits, name)
 		}
 	}
 	return Draft{b, p.Ref, edits}, nil

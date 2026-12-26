@@ -13,7 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/gosyntax"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Module accepts a single module with either standard-library imports or
@@ -142,27 +143,40 @@ func parseSource(set *token.FileSet, name string, data []byte, docs *docLayout, 
 			return nil, fmt.Errorf("%s: unbound logical import %q", name, value)
 		}
 	}
+	if err := checkDirectives(set, name, f, docs); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// Fixed inputs include test and platform-specific files. Check every
+// directive before target filtering so a different native build cannot
+// silently activate a marker or pick up a new embedded resource.
+func checkDirectives(set *token.FileSet, name string, f *ast.File, docs *docLayout) error {
 	for _, group := range f.Comments {
 		for _, comment := range group.List {
 			c := comment.Text
-			// Test and platform-specific sources share the exported files.
+			if _, marked := gosyntax.BED(c); marked {
+				return fmt.Errorf("%s:%d: remove the draft BED directive before publication", name, set.PositionFor(comment.Pos(), false).Line)
+			}
 			if args, ok := strings.CutPrefix(c, "//go:embed "); ok {
-				if docs != nil && docs.projection == Current {
+				if docs != nil && docs.projection.portable() {
 					if err := docs.collect(name, args); err != nil {
-						return nil, err
+						return err
 					}
 				}
 				continue
 			}
 			if strings.HasPrefix(c, "//go:") ||
 				strings.HasPrefix(c, "// +build") || strings.HasPrefix(c, "//+build") {
-				return nil, fmt.Errorf("%s: unsupported directive %s", name, c)
+				return fmt.Errorf("%s: unsupported directive %s", name, c)
 			}
 		}
 	}
-	return f, nil
+	return nil
 }
 
+// ModuleMode selects the fixed vendor tree when this project supplies one.
 func ModuleMode(v View) string {
 	if _, ok := v.Files["vendor/modules.txt"]; ok {
 		return "-mod=vendor"

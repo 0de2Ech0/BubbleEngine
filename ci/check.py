@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples/scripts"))
 from demo import ROOT, be, build, digest, executable, read, require, run, save
+from diagnostics import diagnostic_checks
 
 
 def engine_handoff(work, atlas):
@@ -44,9 +45,10 @@ def engine_handoff(work, atlas):
 def forbidden_import(tool, project, rule, slot, path, mode, owner="."):
     """Check the named rule even when an import also creates a cycle or brings in os."""
     test = mode == "test"
-    directory = {"verification/events": "internal/verify/events", "command/compat": "cmd/be/internal/compat"}
+    directory = {"verification/events": "internal/verify/events", "verification/verify": "internal/verify",
+                 "command/compat": "cmd/be/internal/compat", "command/bed": "cmd/be/internal/bed"}
     leaf = slot.split("/")[-1]
-    scratch = project / directory.get(slot, "internal/" + leaf) / ("forbidden_test.go" if test else "forbidden.go")
+    scratch = project / directory.get(slot, "internal/" + slot) / ("forbidden_test.go" if test else "forbidden.go")
     package = leaf + ("_test" if test else "")
     source = f'package {package}\nimport _ "{path}"\n'.encode()
     with scratch.open("xb") as output:
@@ -112,6 +114,68 @@ def atlas_checks(work, tool, atlas, snapshot):
                 analysisTests=len(local), analysisReused=len(local & reused), refusals=refusals)
 
 
+def clean_checks(work, tool, clean, snapshot):
+    """Guard position identities, source attribution and execution-only observations."""
+    view = work / "clean-view.json"
+    raw = read(view)
+    positions = {p["slot"]: p["ref"] for p in raw["positions"]}
+    atlas = {p["slot"]: p["ref"] for p in read(work / "atlas-view.json")["positions"]}
+    require(positions["quality"] == atlas["quality"], "Atlas and Clean use different measurement versions")
+    require(any(f["kind"] == "wire" and f["at"] == "entry" and f["port"] == "Inspect"
+                and f["to"] == "scan" and f["provider"] == "Inspect" for f in raw["facts"]),
+            "Clean lost its checkout wire")
+    project = work / "clean-model"
+    project.mkdir()
+    be(tool, project, "open", snapshot)
+    before = be(tool, project, "status", "--files")
+    require(before["root"] == raw["root"], "wrong Clean root")
+    module = "example.org/be-clean"
+    internal = module + "/internal/"
+    checks = {}
+    for tag, options in [("forced", ["--force"]), ("warm", [])]:
+        receipt = work / f"clean-{tag}.json"
+        evidence = be(tool, project, "test", *options, receipt=receipt)
+        checks[tag] = evidence
+        note = work / f"clean-{tag}.md"
+        report = json.loads(run(work, clean, view, "--checkout", ROOT / "plugins/clean",
+                                "--receipt", receipt, "--md", note, "--json", "-"))
+        require(report["advisory"] and report["root"] == raw["root"] and note.stat().st_size > 0,
+                "Clean lost report identity")
+        require(report["checkout"]["matched"] == len(raw["files"]) and not report["checkout"]["drift"],
+                "Clean inspected a different tree")
+        cost = report["cost"]
+        observed = read(receipt).get("observations", {}).get("testsMs", {})
+        measured = {x["id"]: x["ms"] for x in cost["tests"] or []}
+        require(cost["ok"] and measured == {k: v for k, v in observed.items() if k in evidence["ran"]}
+                and not set(measured).intersection(evidence["reused"] or []), "replayed or missing timings")
+    forced, warm = checks["forced"], checks["warm"]
+    local = {t for t in forced["required"] if t.startswith(internal + "review::")}
+    require(local and not forced["reused"] and forced["required"] == warm["required"]
+            and local <= set(warm["reused"] or []) and not local.intersection(warm["ran"] or [])
+            and set(forced["passed"]) == set(warm["passed"]) | set(warm["reused"]), "lost Clean review checks")
+    # The engine uses the same compatibility version at two distinct sites.
+    engine = work / "be-view.json"
+    partial = json.loads(run(work, clean, engine, "--at", "selection/compat"))
+    site, = partial["positions"]
+    require(site["sameVersion"] == ["command/compat"] and "selection/model" in site["callers"]
+            and "cost" not in partial and "checkout" not in partial, "inferred evidence from a snapshot")
+    run(work, clean, engine, "--receipt", receipt, expect=2)
+    run(work, clean, view, "--json", note, expect=2)
+    isolated = {"os": "os", "exec": "os/exec", "paths": "path/filepath", "entry": module}
+    boundaries = {
+        "review": isolated | {"parser": "go/parser", "scan": internal + "scan", "quality": internal + "quality"},
+        "quality": isolated | {"review": internal + "review", "scan": internal + "scan"},
+        "scan": {"entry": module, "exec": "os/exec"},
+    }
+    refusals = []
+    for slot, paths in boundaries.items():
+        for name, path in paths.items():
+            for mode in ("production", "test"):
+                refusals.append(forbidden_import(tool, project, f"{slot}_no_{name}", slot, path, mode))
+                require(be(tool, project, "status", "--files") == before, f"{slot} draft changed selection")
+    return dict(root=raw["root"], quality=positions["quality"], reviewReused=len(local), refusals=refusals)
+
+
 def memory_checks(tool, project):
     """Confirm reuse and root-owned dependency rules in a disposable engine."""
     def call(*args):
@@ -134,12 +198,13 @@ def memory_checks(tool, project):
     for field in ("root", "scope", "environment", "required"):
         require(forced[field] == warm[field], f"provenance verification changed {field}")
     tests = set(forced["required"] or [])
-    local = {test for test in tests if "/internal/provenance::" in test}
+    repository = "example.org/bubbleengine/internal/repository/"
+    provenance = repository + "provenance"
+    local = {test for test in tests if test.startswith(provenance + "::")}
     require(local and not forced["reused"] and tests <= set(forced["passed"] or []), "forced run incomplete")
     require(tests <= set(warm["reused"] or []) and not tests.intersection(warm["ran"] or []),
             "expected reusable in-memory tests")
-    require(set(fresh["testsMs"]) == set(forced["passed"]) and
-            "example.org/bubbleengine/internal/provenance" in fresh["packagesMs"],
+    require(set(fresh["testsMs"]) == set(forced["passed"]) and provenance in fresh["packagesMs"],
             "fresh test timings lost their owners")
     require(not any(hit.get(key) for key in ("testsMs", "packagesMs", "processCpu")),
             "replayed evidence supplied measurements")
@@ -147,7 +212,7 @@ def memory_checks(tool, project):
     cached, _ = measured("--quick")
     require(quick["quick"] and not forced.get("quick") and quick["scope"] == ["repository/provenance"] and
             set(quick["required"]) == local == set(cached["required"]) and
-            set(quick["units"]) == {"example.org/bubbleengine/internal/provenance"} and
+            set(quick["units"]) == {provenance} and
             local <= set(quick["passed"]) and local <= set(cached["reused"]) and
             tests - local <= set(quick["notRun"]), "wrong quick test scope")
     require(quick["build"] == "built" and quick["processes"][0]["arguments"][-1] == "./...",
@@ -159,15 +224,14 @@ def memory_checks(tool, project):
             any(k.endswith("::TestVerifierExamples") for k in related["required"]) and
             all(any(x.startswith("@" + name + "@") for x in owners) for name in ("transitions", "acceptance")),
             "lost an attached engine check or observation")
-    internal = "example.org/bubbleengine/internal/"
     refusals = {}
     for rule, slot, path, mode in [
         ("memory_only", "repository/provenance", "os", "production"),
         ("no_toolchain", "repository/provenance", "os/exec", "production"),
-        ("without_store", "repository/provenance", internal + "store", "production"),
-        ("without_transfer", "repository/provenance", internal + "transfer", "production"),
-        ("memory_tests", "repository/provenance", internal + "store", "test"),
-        ("storage_direction", "repository/store", internal + "transfer", "production"),
+        ("without_store", "repository/provenance", repository + "store", "production"),
+        ("without_transfer", "repository/provenance", repository + "transfer", "production"),
+        ("memory_tests", "repository/provenance", repository + "store", "test"),
+        ("storage_direction", "repository/store", repository + "transfer", "production"),
     ]:
         refusals[rule] = forbidden_import(tool, project, rule, slot, path, mode)
         require(call("status", "--files") == before, f"{rule} refusal changed the checkout or selection")
@@ -219,11 +283,20 @@ def placement_checks(tool, project):
     """Move three engine children in one proposal. Do not adopt the preview."""
     status = be(tool, project, "status", "--files")
     proposal = project.parent / "placement.json"
-    be(tool, project, "plan", "--move", "selection=internal/selection",
-       "--move", "repository=internal/repository", "--move", "boundary=internal/types", "--out", proposal)
+    be(tool, project, "plan", "--move", "selection=internal/choices",
+       "--move", "repository=internal/storage", "--move", "boundary=internal/types", "--out", proposal)
     preview = be(tool, project, "change", proposal, "--preview")
     view = be(tool, project, "view", "--plan", proposal)
     old = view["previous"]
+    layout = {p["slot"]: p["dir"] for p in old["positions"]}
+    require(all(layout[at] == "internal/" + at for at in (
+        "boundary", "selection", "selection/model", "selection/compat", "repository",
+        "repository/store", "repository/provenance", "repository/transfer")),
+        "unexpected source layout for the engine move")
+    require({"internal/selection/zz_bubble.go", "internal/selection/selection_doc.md",
+             "internal/repository/repository_doc.md"} <= old["files"].keys()
+            and not any(name.startswith("internal/") and name.count("/") == 1 for name in old["files"]),
+            "misplaced forwarding package or generated documentation")
     require(status["root"] == old["root"] != view["root"] == preview["candidate"] and
             not preview.get("withdrawals") and not preview.get("blocked") and not preview.get("lost"),
             "unexpected change of consumer requirements")
@@ -234,11 +307,16 @@ def placement_checks(tool, project):
             "movement modified stored source")
     moved = {x["slot"] for x in preview["changes"] if x["kind"] == "moved"}
     require(preview["changes"] == view["changes"] and
-            {"boundary", "selection/model", "repository/store", "repository/provenance"} <= moved,
+            moved == {at for at in before if at.split("/")[0] in ("selection", "repository", "boundary")},
             "view does not disclose the moved occurrences")
     prefix = view["module"] + "/internal/"
-    imports = view["graph"]["packages"][prefix + "selection/model"]["imports"]
-    require(prefix + "types" in imports and prefix + "boundary" not in imports, "unprojected module import")
+    packages = view["graph"]["packages"]
+    for owner, target, previous in [("choices/model", "types", "boundary"),
+                                    ("storage/store", "choices", "selection"),
+                                    ("choices", "choices/model", "selection/model")]:
+        imports = packages[prefix + owner]["imports"]
+        require(prefix + target in imports and prefix + previous not in imports,
+                f"unprojected import in {owner}")
     require(view["architecture"] and all(a["status"] == "pass" for a in view["architecture"]) and
             len(view["architecture"]) == len(old["architecture"]) and len(view["claims"]) == len(old["claims"]),
             "lost a rule after movement")
@@ -269,7 +347,8 @@ def single_version_check(tool, project):
 
 def module_versions():
     """The CI toolchain comes from engine/go.mod. Keep all shipped modules on it."""
-    paths = [ROOT / "engine/go.mod", ROOT / "plugins/atlas/go.mod", ROOT / "plugins/guard/go.mod"]
+    paths = [ROOT / "engine/go.mod", ROOT / "plugins/atlas/go.mod",
+             ROOT / "plugins/clean/go.mod", ROOT / "plugins/guard/go.mod"]
     paths.extend(sorted((ROOT / "examples/projects").rglob("go.mod")))
     versions = {}
     for path in paths:
@@ -298,6 +377,7 @@ def checks(work, result):
     for name, folder, stem, target in [
         ("be", "engine", "engine-0.6", "./cmd/be"),
         ("atlas", "plugins/atlas", "atlas", "."),
+        ("clean", "plugins/clean", "clean", "."),
         ("guard", "plugins/guard", "guard", "."),
     ]:
         result["step"] = "native " + name
@@ -325,6 +405,8 @@ def checks(work, result):
     result["handoff"] = engine_handoff(work, programs["atlas"])
     result["step"] = "Atlas checkout wire and analysis boundaries"
     result["atlas"] = atlas_checks(work, tool, programs["atlas"], snapshots["atlas"][0])
+    result["step"] = "Clean observations, shared version and boundaries"
+    result["clean"] = clean_checks(work, tool, programs["clean"], snapshots["clean"][0])
     result["step"] = "first change"
     print(run(ROOT, "go", "test", "-count=1", "-v", "ci/first_test.go"))
     result["step"] = "settlement"
@@ -351,6 +433,8 @@ def checks(work, result):
     result["provenance"] = memory_checks(tool, project)
     result["step"] = "engine compositions"
     result["composition"] = composition_checks(tool, project)
+    result["step"] = "explain, isolated Go debugging and draft watches"
+    result["diagnostics"] = diagnostic_checks(work, tool, project, forbidden_import)
     result["step"] = "position-independent engine"
     result["placement"] = placement_checks(tool, project)
     result["step"] = "single-version verifier draft"

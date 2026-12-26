@@ -12,7 +12,7 @@ import (
 
 	"example.org/bubbleengine/internal/boundary"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // Only rebuild syntax we understand. The Go compiler checks the actual
@@ -96,6 +96,10 @@ func (s signature) returns() string {
 }
 
 func (f *goFile) forward(p *graph.Position, port boundary.Port, target string) error {
+	return f.relay(p, port, target, nil)
+}
+
+func (f *goFile) relay(p *graph.Position, port boundary.Port, target string, trace *DebugShell) error {
 	sig, err := f.signature(port)
 	if err != nil {
 		return err
@@ -111,8 +115,12 @@ func (f *goFile) forward(p *graph.Position, port boundary.Port, target string) e
 	fmt.Fprintf(&f.body, "func %s(%s)%s {\n", port.ID, strings.Join(params, ","), sig.returns())
 	call := target + "(" + strings.Join(args, ",") + ")"
 	before, after, failed := p.Rules(port.ID, "before"), p.Rules(port.ID, "after"), p.Rules(port.ID, "on_failure")
-	if len(before)+len(after)+len(failed) > 0 {
-		return f.guarded(p, port, sig, args, call, before, after, failed)
+	if len(before)+len(after)+len(failed) > 0 && (trace == nil || !trace.raw) {
+		return f.guarded(p, port, sig, args, call, before, after, failed, trace)
+	}
+	if trace != nil && port.Dir == "give" {
+		f.directCall(p, port, sig, args, call)
+		return nil
 	}
 	if len(sig.out) > 0 {
 		f.body.WriteString("return ")

@@ -6,7 +6,7 @@ import (
 
 	"example.org/bubbleengine/internal/fixture"
 	"example.org/bubbleengine/internal/graph"
-	"example.org/bubbleengine/internal/model"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 // The Go driver lists the file for a tab, but the compiler can leave

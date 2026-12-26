@@ -6,9 +6,9 @@ import (
 	"slices"
 
 	"example.org/bubbleengine/internal/emit"
-	"example.org/bubbleengine/internal/model"
 	"example.org/bubbleengine/internal/policy"
-	"example.org/bubbleengine/internal/store"
+	"example.org/bubbleengine/internal/repository/store"
+	"example.org/bubbleengine/internal/selection/model"
 )
 
 func enter(r *store.Repo, cmd string, rest []string) error {
@@ -24,7 +24,7 @@ func enter(r *store.Repo, cmd string, rest []string) error {
 		return nil
 	case "team", "draft", "stage", "proposal", "review", "apply", "status", "inspect", "where", "releases", "history", "graph", "view", "plan", "change", "snapshot", "export", "read":
 		return nil
-	case "test":
+	case "test", "explain":
 		if !slices.Contains(rest, "--draft") {
 			return nil
 		}
