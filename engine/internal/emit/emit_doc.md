@@ -3,7 +3,7 @@
 # emit
 
 - at: `emit`
-- ref: `emit@e9ddf2bd44db8e503b88f658466f3bab2aa65b6487c08666c9c9460b60cc9ad0`
+- ref: `emit@ad9e8cbe5c0a6b34e31c839f477b604230f324e590cf57f2f53ab8b71958414e`
 - Go package: `emit`
 
 Generate checked native Go packages and tests. Reuse the same contract generator in disposable debug shells.

@@ -31,6 +31,8 @@ go test -count=1 -v ci/first_test.go
 
 ## 三、检查引擎、三个插件、快照与示例
 
+同时安装多个 Go 版本时，把符合 [engine/go.mod](../engine/go.mod) 要求的完整 SDK 的 `bin` 放在 `PATH` 最前。如设置了 `GOROOT`，请确认它指向同一套 SDK。检查脚本以 `GOTOOLCHAIN=local` 运行，固定依赖样例从这套 SDK 的 `src/cmd/vendor` 读取 `semver` 和 `errgroup`。可在仓库根目录用相同环境执行 `go version` 和 `go env GOROOT` 核对。日常终端若使用 `GOTOOLCHAIN=auto`，在 `engine/` 下看到的版本可能不同。
+
 使用 Python 3.10+ 标准库，目标目录须在仓外且尚不存在：
 
 ```text

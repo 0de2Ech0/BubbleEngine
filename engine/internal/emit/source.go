@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/build"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"io"
@@ -183,7 +184,9 @@ func checkDirectives(set *token.FileSet, name string, f *ast.File, docs *docLayo
 				}
 				continue
 			}
-			if strings.HasPrefix(c, "//go:") ||
+			// Go trims whitespace after // in legacy constraints. Keep
+			// rejecting the reserved prefixes even on malformed lines.
+			if strings.HasPrefix(c, "//go:") || constraint.IsPlusBuild(c) ||
 				strings.HasPrefix(c, "// +build") || strings.HasPrefix(c, "//+build") {
 				return fmt.Errorf("%s: unsupported directive %s", name, c)
 			}

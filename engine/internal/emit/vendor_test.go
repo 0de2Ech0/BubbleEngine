@@ -81,6 +81,25 @@ func TestFixedVendorRejectsAmbiguity(t *testing.T) {
 	}
 }
 
+func TestBuildConstraintsWithWhitespace(t *testing.T) {
+	const path = "vendor/example.org/d/money/gated.go"
+	for _, line := range []string{
+		"//+build windows", "// +build linux", "//  +build go1.27",
+		"//\t+build amd64.v1", "//\u00a0+build never", "// +builder",
+	} {
+		b := fixedLibrary("lib")
+		b.Files[path] = []byte(line + "\n\npackage money\nimport _ \"strings\"\n")
+		db := model.Catalog{}
+		if _, err := Render(db, db.Put(b)); err == nil || !strings.Contains(err.Error(), path+": unsupported directive "+line) {
+			t.Errorf("%q: want unsupported directive at %s, got %v", line, path, err)
+		}
+	}
+	const text = "// See //  +build in the old sources.\npackage lib\nconst example = \"//  +build go1.27\"\n"
+	if _, err := ParseSource("lib.go", []byte(text)); err != nil {
+		t.Fatalf("ordinary comment or literal rejected: %v", err)
+	}
+}
+
 func TestFixedModuleDoesNotHidePackages(t *testing.T) {
 	for _, dir := range []string{"vendor/foo", "other/vendor/hidden"} {
 		db := model.Catalog{}
