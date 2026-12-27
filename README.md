@@ -12,11 +12,18 @@ You ask a coding assistant to add shipping quotes for the West region of a shop.
 
 In this example, the shop adopts a [coverage rule](examples/scripts/refunds.json) requiring **a refund test for every quote provider**. The rule stays with the shop when a different developer or assistant takes over. BE flags the missing test for `west.Quote` in the preview and blocks the incomplete change.
 
-[Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Design](engine/docs/model.md) · [Report and citation](#technical-report-and-citation) · [Roadmap](#roadmap) · [Releases](https://github.com/0de2Ech0/BubbleEngine/releases)
+[Key capabilities](#key-capabilities) · [Run the refund demo](#run-the-refund-demo) · [Try it with Go alone](#try-it-with-go-alone) · [Open BE with BE & Agent Skill](#open-be-with-be--agent-skill) · [Report and citation](#technical-report-and-citation) · [Roadmap](#roadmap) · [v0.7.0-beta Release](https://github.com/0de2Ech0/BubbleEngine/releases/tag/v0.7.0-beta)
 
-## One implementation, three regions. Who decides what changes?
+## Key capabilities
 
-A **Bubble** is a unit of behavior you can verify, publish and replace independently. A Bubble can contain Go code or connect smaller Bubbles.
+`0.7.0-beta` freezes the kernel around a compact, offline-verifiable workflow for composition, isolation, debugging and human–AI collaboration:
+
+- **Behavior composition, per-site pinning and consumer-owned contracts.** A **Bubble** is a unit of behavior you can verify, publish and replace independently (written in Go or composed from smaller Bubbles). Exported Go projects ship with generated tests, runtime checks and read-only `*_doc.md`, building and running with no BE runtime.
+- **Position-independent packaging (`be:` logical imports).** Move directories or rewire links (`be plan --move` / `--link`) without editing or rehashing unchanged child components. BE projects native Go imports per site and generates read-only `*_doc.md` (switching to `be_docs/` when needed to avoid collisions or embedded resources).
+- **Isolated debugging and native microbenchmarks (`be debug` / `//bed:watch` / `--bench`).** Reproduce a single function without expanding the whole project, inject failure stubs, and inspect actual calls and contract rule owners. Draft `//bed:watch` lines are blocked before publication; `be debug --bench` exports zero-trace `b.Loop()` benchmarks for alternating A/B runs via [bench_ab.py](examples/scripts/bench_ab.py). Diagnostics are advisory and never replace verification.
+- **Explainable impact, reuse and human–AI tooling.** `be explain` traces changed inputs and capability conflicts back to their owners. Read-only plugins [Atlas](plugins/atlas/) (architecture views and handoff guides), [Clean](plugins/clean/README.md) (shared versions, reuse blockers and test timings) and drafting plugin `Guard` have no adoption authority. The [official Agent Skill](skills/README.md) guides coding assistants inside BE’s contract boundaries.
+- **Fixed Go dependencies and cross-language protocols (Protocols 01–03 v1).** Track transitive imports through a single-module fixed `vendor/` tree and export with `-mod=vendor` (conservative pure-Go subset, see [supported scope](engine/docs/checks.md#使用第三方包)). [Protocol 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md) validates Go-owned ports backed by a [Python tariff](examples/scripts/python_rates/README.md) and [Python / TypeScript / Rust batch release checks](examples/scripts/release_batch/README.md) with entry-inventory closure and refusal checks. Each external worker requires its own reviewed runtime.
+- **Self-hosted, frozen kernel.** The engine itself is composed of four subsystems (`selection`, `command`, `repository`, `verification`), with `one_decision` enforcing paired `compat` pins across two independent sites. The [compatibility contract](docs/内核冻结与兼容契约.md) locks snapshot format `2`, CLI/receipt/proposal `schema/version: 1` and Protocols `01–03 v1`.
 
 | Who decides? | What that means for the shop |
 | --- | --- |
@@ -25,7 +32,11 @@ A **Bubble** is a unit of behavior you can verify, publish and replace independe
 | The consumer owns the contract. | The shop keeps its refund test even when West replaces its implementation. |
 | BE checks the whole proposal. | Submit West and the missing test in one proposal. BE checks the new structure and the verification results before accepting both edits in a single step. |
 
-The exported Go project includes generated tests, runtime checks and generated `*_doc.md` contract docs. It builds and runs without a BE runtime. To catch the same omission when someone adds East, keep the shop’s coverage rule and version choices as well. See [CLI & Collaboration Handbook](docs/命令行与协作手册.md#三be-与-git-的日常协作).
+To catch the same omission when someone adds East, keep the shop’s coverage rule and version choices as well. See [CLI & Collaboration Handbook](docs/命令行与协作手册.md#三be-与-git-的日常协作).
+
+This Atlas view from an earlier run shows which packages a change affects and how they depend on one another. The short references are illustrative.
+
+![Atlas shows affected packages and dependency paths after an engine change](docs/atlas-impact.png)
 
 ## Run the refund demo
 
@@ -55,9 +66,12 @@ The new refund test calls West. The [step-by-step quickstart](docs/快速上手.
 
 ## Try it with Go alone
 
-Start with the two-region shipping exercise to try version selection and rollback. You need the source and a full Go SDK, version 1.27.5 or later. The Windows and Linux (amd64) checks use the minimum version declared in [engine/go.mod](engine/go.mod). You can work offline without an account, Python or plugins. Only build and run code you trust.
+Start with the two-region shipping exercise to try version selection and rollback. You need a full Go SDK, version 1.27.5 or later (the Windows and Linux `amd64` checks use the minimum declared in [engine/go.mod](engine/go.mod)). You can work offline without an account, Python or plugins. Only build and run code you trust.
 
-Create an empty directory named `be-try` beside the source directory. If it already exists, choose a fresh name and adjust the paths below. Run these commands from the source root.
+There are two ways to get `be`:
+
+1. **Download pre-built binaries**: grab the matching `windows-amd64` or `linux-amd64` archive and `BubbleEngine-0.7.0-beta-source.zip` from the [v0.7.0-beta Release](https://github.com/0de2Ech0/BubbleEngine/releases/tag/v0.7.0-beta); or
+2. **Build from source**: create an empty sibling directory named `be-try` and run from the source root:
 
 ```text
 go version
@@ -90,9 +104,24 @@ cd shop
 go run ./cmd/shop 2700
 ```
 
-Replace `<repo-dir>` with your checkout directory name (for example, `BubbleEngine`). Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone. Can you keep South’s shipping charge at 900 cents on a 2700-cent order? Then add a shop requirement that orders of that size ship free in North. What happens when you try to roll North back? Use `../be help` to explore the commands.
+Replace `<repo-dir>` with your checkout directory name (for example, `BubbleEngine`). Compare the selected versions and quotes. Try lowering the free shipping threshold from 3000 to 2500 cents in North alone, then add a shop requirement that orders of that size ship free in North and try rolling North back. Use `../be help` to explore the commands.
 
 The [shipping exercise](examples/projects/shipping/) is the single source of truth (no example is embedded inside the `be` binary). After your first attempt, you can [replay the checks](ci/README.md) from the source root.
+
+## Open BE with BE & Agent Skill
+
+**Inspect BE itself (and its three plugins):** the source archive bundles four public Snapshot `format: 2` roots under `roots/` (`engine-0.6.bubble`, `atlas.bubble`, `clean.bubble`, `guard.bubble`; no private `.bubble/` work database, identities or cached approvals). Expand any of them in an empty directory:
+
+```sh
+mkdir be-engine-work && cd be-engine-work
+be open ../BubbleEngine-0.7.0-beta/roots/engine-0.6.bubble
+be --human inspect
+# Optional: render a read-only architecture view with Atlas
+be view --out engine-view.json
+atlas engine-view.json --checkout . --out engine.html
+```
+
+**Use BE with a Coding Agent:** load the [official Agent Skill](skills/bubbleengine/SKILL.md) (architect/developer workflows and protocol cheatsheet) so your assistant collaborates inside BE’s contract boundaries.
 
 ## Explore further
 
@@ -108,17 +137,13 @@ python -B -X utf8 examples/scripts/exchange.py ../be-transfer
 - **BE changes itself.** Compare the predicted impact in `../be-engine/impact.html` with the results in `verified.html`. The script replaces the engine’s evidence retention policy, then uses the new engine to roll back. Expect several full builds.
 - **Transfer work offline.** The [offline exchange exercise](docs/命令行与协作手册.md#四离线归档与增量交换) compares a full private restore against three deliveries. Follow an unused release, a rollback with zero new objects, a fork and a return trip. The receiver makes its own adoption decision. Run this exercise only with synthetic data.
 
-This Atlas view from an earlier run shows which packages a change affects and how they depend on one another. The short references are illustrative.
-
-![Atlas shows affected packages and dependency paths after an engine change](docs/atlas-impact.png)
-
 | Topic | Start here |
 | --- | --- |
-| Unified product handbook (Chinese) | [Docs hub](docs/README.md) · [Architecture & model](docs/架构与编程模型.md) · [CLI & collaboration](docs/命令行与协作手册.md) |
+| Unified product handbook & compatibility (Chinese) | [Docs hub](docs/README.md) · [Architecture & model](docs/架构与编程模型.md) · [CLI & collaboration](docs/命令行与协作手册.md) · [Kernel freeze & compatibility](docs/内核冻结与兼容契约.md) |
 | Composition, versions and recovery | [Project model](engine/docs/model.md) · [Pinned roots and recovery](engine/docs/rebuild.md) |
 | Tests, runtime policies and supported features | [Parcel shop](examples/projects/freight/README.md) · [Contracts and checks](engine/docs/checks.md) |
-| Drafts, permissions, protocols and Agent Skills | [Extension protocols](docs/协议/README.md) · [Conformance suite](ci/README.md) · [Official Agent Skill](skills/README.md) |
-| Examples and multi-component plugin | [Examples overview](examples/README.md) · [Atlas source](plugins/atlas/) · [Atlas verification](ci/README.md#六atlas-多组件样板核验) |
+| Protocols and Agent Skills | [Extension protocols](docs/协议/README.md) · [Conformance suite](ci/README.md) · [Official Agent Skill](skills/README.md) |
+| Examples and plugins | [Examples overview](examples/README.md) · [Atlas source](plugins/atlas/) · [Clean plugin](plugins/clean/README.md) · [Atlas verification](ci/README.md#六atlas-多组件样板核验) |
 | Hosts and build targets | [Windows and Linux](examples/projects/platform/README.md) |
 
 ## Technical report and citation
@@ -133,33 +158,14 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## Roadmap
 
-**Easier handoffs come first.** In 0.7.0-beta, [Atlas can prepare an optional guide](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约) for `west.Quote`. Compare `gap.guide.md` and `after.guide.md` from the refund demo. Who owns the rule? What did the adoption receipt actually verify? We're testing when the guide helps readers find the answer.
+With the `0.7.0-beta` kernel and compatibility boundaries frozen (see the [compatibility contract](docs/内核冻结与兼容契约.md)), the next focus is real-world feedback and open community directions (no fixed release schedule yet):
 
-**In the 0.7.0-beta source tree**
+- **macOS host testing and maintenance.** The maintainer currently has no Mac hardware, so help verifying file locks, exports, crash recovery and builds is very welcome.
+- **Multi-language ecosystem and first-class evolution.** Add external adapters and transport bridges under [Protocol 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md) today; informed by real feedback, plan an external Driver protocol for standalone non-Go projects in `v0.8+`.
+- **Platform isolation (Protocol 04).** [Protocol 04](docs/协议/04-平台隔离核验接口.md) remains a draft. The public suite covers delegation rules; pre-execution OS sandboxing requires separate platform evidence.
+- **Incremental adoption and tooling.** Legacy codebase onboarding, per-site version compatibility checks, domain policy packs, IDE plugins, PR review bots and external automation.
 
-- **Position-independent Go packages.** [Preview a move in the engine](engine/docs/cli.md#移动已有组件) with `be plan --move boundary=internal/types --out ../move.json`. A packed component keeps its immutable reference when its parent changes the directory or wiring. BE projects imports for each site and checks test evidence against the actual Go inputs.
-
-- **Generated documentation.** Each site gets a read-only `*_doc.md`. The root summarizes rules, probes and verifiers. Go uses `be_docs/` to avoid duplicate names and embedded resources. In an older workspace, [preview missing documents](engine/docs/rebuild.md#补齐生成文档) with `be repair-docs --preview`.
-- **Composed engine, consolidated layout & Atlas 4-Bubble plugin.** The engine itself is composed into four subsystems (`selection`, `command`, `repository`, `verification`) with `one_decision` enforcing paired `compat` pins across two independent use sites (`selection/compat` and `command/compat`). Static projects and runnable scripts live under [examples/](examples/README.md); CI and conformance live under [ci/](ci/README.md); [plugins/atlas](plugins/atlas/) separates `entry`, `analysis`, `scan`, and `quality`.
-- **[Compatibility](docs/内核冻结与兼容契约.md).** Snapshot format 2, CLI receipts and edit proposals v1, and the v1 contracts in [protocols 01–03](docs/协议/README.md) define the stable boundaries. See the [conformance suite](ci/README.md) and the [Agent Skill](skills/README.md).
-- **[Fixed Go dependencies](engine/docs/checks.md#使用第三方包).** Supply a single module and its verified vendor tree. The graph follows imports through third-party packages and records which test inputs changed. Dependency resolution stays with Go.
-- **[Benchmark a draft](engine/docs/cli.md#导出原生微基准).** Export a native Go benchmark with scalar inputs and fixed replies. [Compare implementations](examples/scripts/bench_ab.py) in alternating pairs, then check the real consumers without stubs.
-- **[Language adapters](docs/协议/03-语言适配器与入口覆盖协议.md).** Go owns the port and checks. Try a [Python tariff](examples/scripts/python_rates/README.md) or [batch release checks in Python, TypeScript and Rust](examples/scripts/release_batch/README.md). Each external worker needs its own reviewed runtime.
-
-- **[Clean](plugins/clean/README.md).** See which consumers share a version, which static dependencies prevent test reuse and where an actual run spent time. This optional plugin reads BE views, detached source and test receipts. It shares the pinned source measurements used by Atlas and has no admission authority.
-- **[Explain a rerun](engine/docs/cli.md#为什么需要重跑) and [debug one call](engine/docs/cli.md#隔离调试).** `be explain` follows changed inputs and capability requirements back to their owners. To see why a partial rate of 7 becomes 17, use `be debug` with an expired-cache stub. Compare actual calls and contract phases, add a scalar `//bed:watch` in a draft or keep a standalone Go project. Only use `--run` with trusted code. Debug traces never count as verification evidence.
-
-We’re also exploring these questions. There’s no release schedule yet.
-
-- **More languages.** Which projections and entry guarantees can be supported for other hosts and language toolchains?
-- **Compatibility.** Which versions meet each consumer’s requirements? Compare them by use site, explain failures and distinguish a failed check from a blocked check or missing evidence.
-- **Contract guarantees.** Can consumers specify when they need tests, static analysis, checks on every call or enforcement by the execution environment? Trace which restrictions nested components inherit and which operations a caller may delegate.
-- **Architecture changes.** Distinguish type references from calls, renames from replacements or moves, and existing violations from new or recurring ones.
-- **Verification and reuse.** Compare incremental checks with full reruns. In projects that share one implementation across many sites, measure how much work it takes to change, verify and roll back a version.
-- **Platform isolation.** [Protocol 04](docs/协议/04-平台隔离核验接口.md) remains a draft. The public suite exercises delegation rules. Enforcing restrictions before execution requires separate platform evidence.
-- **Community directions.** See [Contributing](CONTRIBUTING.md) for core boundaries, non-goals and areas open to community contributors, including macOS host testing and maintenance, incremental adoption for legacy codebases, additional language adapters, policy packs, platform sandboxes, IDE plugins and external automation tools.
-
-If there’s demand, we’ll also test a third build target, benchmark large checkouts and measure the overhead of tracing calls and isolating components.
+See [Contributing](CONTRIBUTING.md) for core boundaries, non-goals and open contributor tracks. If there’s demand, we’ll also test a third build target, benchmark large checkouts and measure tracing and isolation overhead.
 
 ## Reproduce a release
 
