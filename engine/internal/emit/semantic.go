@@ -27,7 +27,7 @@ type universe struct {
 	nominal  map[string]string
 }
 
-func (u *universe) Import(name string) (*types.Package, error) {
+func (u *universe) activeSources(name string) ([]string, error) {
 	if u.packages == nil {
 		u.packages = map[string]*types.Package{}
 		// Index this fixed view once. Keep file order for diagnostics and
@@ -40,32 +40,42 @@ func (u *universe) Import(name string) (*types.Package, error) {
 			}
 		}
 	}
+	var keys []string
+	for _, key := range u.sources[name] {
+		active, err := u.view.Target.ActiveSource(key, u.view.Files[key].Data)
+		if err != nil {
+			return nil, err
+		}
+		if active {
+			keys = append(keys, key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("package %s not in the fixed module", name)
+	}
+	return keys, nil
+}
+
+func (u *universe) Import(name string) (*types.Package, error) {
 	if pkg, seen := u.packages[name]; seen {
 		if pkg == nil {
 			return nil, fmt.Errorf("import cycle at %s", name)
 		}
 		return pkg, nil
 	}
+	keys, err := u.activeSources(name)
 	u.packages[name] = nil
+	if err != nil {
+		return nil, err
+	}
 	set := token.NewFileSet()
-	var files []*ast.File
-	for _, key := range u.sources[name] {
-		f := u.view.Files[key]
-		active, err := u.view.Target.ActiveSource(key, f.Data)
-		if err != nil {
-			return nil, err
-		}
-		if !active {
-			continue
-		}
-		parsed, err := parser.ParseFile(set, key, f.Data, parser.SkipObjectResolution)
+	files := make([]*ast.File, 0, len(keys))
+	for _, key := range keys {
+		parsed, err := parser.ParseFile(set, key, u.view.Files[key].Data, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
 		files = append(files, parsed)
-	}
-	if len(files) == 0 {
-		return nil, fmt.Errorf("package %s not in the fixed module", name)
 	}
 	config := types.Config{Importer: u, IgnoreFuncBodies: true, Error: func(error) {}}
 	pkg, _ := config.Check(name, set, files, nil)

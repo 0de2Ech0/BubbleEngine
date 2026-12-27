@@ -118,7 +118,7 @@ func (f *goFile) relay(p *graph.Position, port boundary.Port, target string, tra
 	if len(before)+len(after)+len(failed) > 0 && (trace == nil || !trace.raw) {
 		return f.guarded(p, port, sig, args, call, before, after, failed, trace)
 	}
-	if trace != nil && port.Dir == "give" {
+	if trace.tracing() && port.Dir == "give" {
 		f.directCall(p, port, sig, args, call)
 		return nil
 	}

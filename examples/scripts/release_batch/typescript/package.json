@@ -1,0 +1,9 @@
+{
+  "name": "release-batch",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "semver": "file:semver-7.7.2.tgz"
+  }
+}

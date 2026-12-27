@@ -4,7 +4,7 @@
 
 **面向 AI 编程时代的软件工程新范式探索**
 
-BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码，为每个使用位置单独选版，让使用方保留自己的验收条件。当前版本导出的 Go 工程可以独立运行。
+BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码，为每个使用位置单独选版，让使用方保留自己的验收条件。当前以 Go 为原生一等语言，导出工程无需 BE 运行时即可独立运行；同时已通过[协议 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md)在参考示例中验证了由 Go 端口托管并接入 Python、TypeScript 与 Rust 实现。
 
 > **现有测试全都通过了。谁来发现少写了一项？**
 
@@ -121,27 +121,30 @@ Xia, T. (2026). *BubbleEngine: Exploring a New Software Engineering Paradigm for
 
 ## 后续计划
 
-**优先让交接更容易。** 0.7 开发版的 [Atlas 可以按位置生成指南](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约)。假设你刚接手 `west.Quote`，对照退款演示中的 `gap.guide.md` 和 `after.guide.md`。谁持有覆盖要求？采用回执能说明本次实际验证了什么？我们在检验指南对哪些任务有帮助，目前按需使用。
+**优先让交接更容易。** 0.7.0-beta 的 [Atlas 可以按位置生成指南](docs/协议/01-视图与观测回执协议.md#五atlas-只读消费契约)。假设你刚接手 `west.Quote`，对照退款演示中的 `gap.guide.md` 和 `after.guide.md`。谁持有覆盖要求？采用回执能说明本次实际验证了什么？我们在检验指南对哪些任务有帮助，目前按需使用。
 
-**当前开发分支已交付**
+**0.7.0-beta 源码中的能力**
 
 - **位置无关封装**。在引擎工作库里用 `be plan --move boundary=internal/types --out ../move.json` [预览目录调整](engine/docs/cli.md#移动已有组件)。上层调整目录或接线时，封装好的子组件保持原引用。BE 按位置还原 Go 导入，并依据实际编译输入判断能否复用测试。
 
 - **位置文档**。`be export` 为每个使用位置生成只读 `*_doc.md`，根文档汇总规则、观察器和验证器。Go 适配器用 `be_docs/` 避开重名和嵌入资源。已有历史库可先[预览缺失文档](engine/docs/rebuild.md#补齐生成文档)。
 - **引擎自组合、目录收口与 Atlas 四组件拆层**：引擎自身已组织为 `selection` / `command` / `repository` / `verification` 四个子组合，并以根规则 `one_decision` 约束 `selection/compat` 与 `command/compat` 两处使用位置同版选版。静态工程与可运行脚本统一收口至 [examples/](examples/README.md)，仓库级检查与一致性测试移入 [ci/](ci/README.md)，[plugins/atlas](plugins/atlas/) 拆为 `entry` / `analysis` / `scan` / `quality`。
-- **产品手册、四大协议、一致性测试与官方 Skill**：见 [docs/](docs/README.md)、[docs/协议/](docs/协议/README.md)、[ci/conformance/run.py](ci/conformance/run.py) 与 [skills/bubbleengine/](skills/README.md)。协议 01、02 为已交付 v1 基线；协议 03（Python `south.Rate` 参考）与 04（规则级委托矩阵）当前为草案。
+- **[兼容契约](docs/内核冻结与兼容契约.md)。** 快照格式 2、回执与编辑提案 v1、[协议 01 至 03](docs/协议/README.md) 的 v1 约定构成稳定边界。见[一致性测试](ci/README.md)与[官方 Skill](skills/README.md)。
+- **[固定 Go 依赖](engine/docs/checks.md#使用第三方包)。** 用 Go 准备单模块与固定的 `vendor/`。BE 追踪经过第三方包的传递导入，解释哪些包的测试输入发生变化。
+- **[对照草稿性能](engine/docs/cli.md#导出原生微基准)。** 用标量输入和固定桩值导出原生 Go 基准，[交替测量两版实现](examples/scripts/bench_ab.py)，回到真实接线复核完整使用方。
+- **[语言适配](docs/协议/03-语言适配器与入口覆盖协议.md)。** Go 保持端口和准入检查。可试用 [Python 费率](examples/scripts/python_rates/README.md) 或 [Python、TypeScript、Rust 批量版本检查](examples/scripts/release_batch/README.md)。每个外置程序需另行准备经过核对的运行环境。
 
 - **[Clean 质量插件](plugins/clean/README.md)。** 对照同一版本的不同使用位置，查看哪些依赖妨碍证据复用、实际测试时间花在哪里。Clean 只读消费视图、独立签出与测试回执，和 Atlas 共用固定版本的源码度量组件，没有准入权。
 - **[重跑原因](engine/docs/cli.md#为什么需要重跑)与[隔离调试](engine/docs/cli.md#隔离调试)。** `be explain` 从使用方追到变动的输入和能力限制。想知道运价为什么从 7 变成 17，可以用 `be debug` 给恢复端口注入过期错误，查看实际调用次数、部分返回值和各阶段的规则持有者。可在草稿中用 `//bed:watch` 观察标量，或保留独立 Go 工程。只对可信代码使用 `--run`。调试结果不能作为验收证据。
 
 以下方向也在探索中，尚未排定发布计划。
 
-- **多语言支持。** BE 支持用 Go 实现组件。针对 `south.Rate` 的 Python 参考实验已验证[入口闭合与 7 类拒绝](examples/scripts/python_rates/README.md)；最终冻结[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md) 前仍需第二个真实端口。
+- **多语言支持。** 不同宿主和工具链还能支持哪些原生投影与入口保证？
 - **版本兼容性。** 哪些版本满足各个使用方的要求？按使用位置逐版对照，解释失败原因，区分检查失败、检查受阻和证据缺失。
 - **契约保证。** 使用方能否分别要求样例测试、静态分析、逐次调用检查或执行环境强制限制？还要追踪子组件继承了哪些限制，以及调用方可以委托哪些操作。
 - **架构演进。** 区分类型引用和实际调用，分清改名、替换与位置迁移，识别遗留、新增和复发的违规。
 - **验证与复用。** 对照增量验证和全量重跑的结果。在多个位置共用同一实现的真实工程中，衡量改动、验证和回退各需多少工作。
-- **推进剩余扩展协议冻结。** 产品手册、一致性测试套件与官方 Agent Skill 已入仓。后续重点是在第二个真实非 Go 端口验证后冻结[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md)，并在具备平台执行端隔离证明后冻结[协议 04](docs/协议/04-平台隔离核验接口.md)。
+- **平台隔离。** [协议 04](docs/协议/04-平台隔离核验接口.md) 仍是草案。公开套件覆盖委托规则，启动前的实际隔离还需要各平台独立实证。
 - **社区共建。** 有关核心边界、Non-Goals，以及欢迎社区认领的方向（macOS 宿主验证与维护、存量工程渐进治理、更多语言适配器、策略包、平台沙箱、IDE 插件与外围自动化工具），见[参与说明](CONTRIBUTING.md)。
 
 后续视实际需求，再试验第三个构建目标和大批量签出，并测量调用观测与隔离执行的成本。

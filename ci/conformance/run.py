@@ -9,21 +9,15 @@ import subprocess
 import sys
 import time
 
+import batch
 import delegation
 import portable
+from records import read, require
+import tariff
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "examples/projects"
 RATES = ROOT / "examples/scripts/python_rates"
-
-
-def require(condition, detail):
-    if not condition:
-        raise ValueError(detail)
-
-
-def read(path):
-    return json.loads(path.read_bytes())
 
 
 def run(cwd, *args, reject=False):
@@ -191,16 +185,11 @@ def language(out, tool, opts, tool_sha):
     source = "executed" if opts.with_python_rates else "recorded"
     report["evidence"] = dict(pythonRates=source if rates else "not run",
                               refusals=source if refusals else "not run")
+    report["evidence"]["releaseBatch"] = "recorded" if opts.batch else "not run"
+    if opts.batch:
+        report["releaseBatch"] = batch.check(opts.batch.resolve(), tool, tool_sha)
     if rates:
-        result = read(rates / "result.json")
-        rows = read(rates / "observed.json")
-        require(result["ok"] is True and result["be"]["sha256"] == tool_sha
-                and "example.org/rates/acceptance::TestEntryInventory" in result["tests"]
-                and set(rows) in ({"Rate"}, {"Rate", "Express"}), "wrong adapter evidence")
-        for entry, cases in rows.items():
-            over = [c for c in cases if c["grams"] == 50001]
-            require(len(cases) == 8 and len(over) == 2 and all(
-                c["code"] == "weight" and c["calls"] and not any(c["calls"].values()) for c in over), entry)
+        rows = tariff.check(rates.resolve(), tool, tool_sha)
         copy = out / "inventory"
         shutil.copytree(rates / "python-export", copy)
         tests(copy, "./acceptance", "TestEntryInventory")
@@ -213,7 +202,9 @@ def language(out, tool, opts, tool_sha):
             path.write_bytes(original)
         report["pythonRates"] = {entry: len(cases) for entry, cases in rows.items()}
     if refusals:
-        report["refusals"] = refusal_stages(read(refusals / "refusals.json"), tool_sha)
+        cases = read(refusals / "refusals.json")
+        report["refusals"] = refusal_stages(cases, tool_sha)
+        tariff.check_refusals(refusals, cases, tool_sha)
     return report
 
 
@@ -224,6 +215,7 @@ def main():
     parser.add_argument("--with-python-rates", action="store_true", help="also run the adapter and seven refusals")
     parser.add_argument("--rates", type=Path, help="check existing python_rates/run.py output")
     parser.add_argument("--refusals", type=Path, help="check existing refusals.py output")
+    parser.add_argument("--batch", type=Path, help="verify all three release_batch records on this host")
     opts = parser.parse_args()
     out = opts.out.resolve()
     if out.is_relative_to(ROOT) or out.exists() or (opts.with_python_rates and (opts.rates or opts.refusals)):

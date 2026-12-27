@@ -3,7 +3,7 @@
 # entry
 
 - at: `command/entry`
-- ref: `entry@6cc4218224a4be31dcb162241ace639515e7fc5be6a9195a74d6c8692bf1287d`
+- ref: `entry@92921fa1c8ccdfebc2c0d26c39a24ec74c57eb8cd313ef855b38726c23c93c90`
 - Go package: `main`
 
 Expose project operations and explicit local diagnostic execution through one JSON command line.

@@ -1,4 +1,4 @@
-# BubbleEngine 0.7.0-dev · 引擎源码
+# BubbleEngine 0.7.0-beta · 引擎源码
 
 BubbleEngine（BE）把组件的端口、接线、版本和测试责任保存在一起。构建和验证会在本机执行代码。请只打开可信项目，准备完整的 Go SDK、可写的临时目录与构建缓存。
 

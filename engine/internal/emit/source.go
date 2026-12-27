@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/build"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"io"
@@ -21,52 +22,68 @@ import (
 // a checked-in vendor directory. The compiler checks vendor consistency.
 // A local replace could silently read files outside the fixed root.
 func Module(data []byte) (name string, dependencies bool, err error) {
-	inRequire := false
-	for _, line := range strings.Split(string(data), "\n") {
+	m, err := parseModule(data)
+	return m.name, len(m.versions) != 0, err
+}
+
+type moduleFile struct {
+	name, language string
+	versions       map[string]string
+}
+
+func parseModule(data []byte) (moduleFile, error) {
+	var m moduleFile
+	group := false
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line, _, _ = strings.Cut(line, "//")
 		words := strings.Fields(line)
 		if len(words) == 0 {
 			continue
 		}
-		key := words[0]
-		if inRequire {
-			if key == ")" && len(words) == 1 {
-				inRequire = false
-				continue
-			}
-			if len(words) != 2 || !strings.HasPrefix(words[1], "v") {
-				return "", false, fmt.Errorf("unsupported go.mod dependency %q", line)
-			}
-			dependencies = true
+		if group && words[0] == ")" && len(words) == 1 {
+			group = false
 			continue
 		}
-		switch key {
-		case "module":
-			if name != "" || len(words) != 2 {
-				return "", false, fmt.Errorf("invalid module in go.mod")
-			}
-			name = strings.Trim(words[1], "\"")
-		case "go":
-			if len(words) != 2 {
-				return "", false, fmt.Errorf("invalid go version in go.mod")
-			}
-		case "require":
-			if len(words) == 2 && words[1] == "(" {
-				inRequire = true
+		if !group {
+			key := words[0]
+			words = words[1:]
+			switch key {
+			case "module":
+				if m.name != "" || len(words) != 1 {
+					return m, fmt.Errorf("invalid module in go.mod")
+				}
+				m.name = strings.Trim(words[0], "\"")
 				continue
+			case "go":
+				if len(words) != 1 || m.language != "" {
+					return m, fmt.Errorf("invalid go version in go.mod")
+				}
+				m.language = words[0]
+				continue
+			case "require":
+				if len(words) == 1 && words[0] == "(" {
+					group = true
+					continue
+				}
+			default:
+				return m, fmt.Errorf("unsupported go.mod directive %q", key)
 			}
-			if len(words) != 3 || !strings.HasPrefix(words[2], "v") {
-				return "", false, fmt.Errorf("expected fixed version in go.mod")
-			}
-			dependencies = true
-		default:
-			return "", false, fmt.Errorf("unsupported go.mod directive %q", key)
 		}
+		if len(words) != 2 || !strings.HasPrefix(words[1], "v") {
+			return m, fmt.Errorf("expected fixed version in go.mod")
+		}
+		if m.versions == nil {
+			m.versions = map[string]string{}
+		}
+		if m.versions[words[0]] != "" {
+			return m, fmt.Errorf("duplicate module %s", words[0])
+		}
+		m.versions[words[0]] = words[1]
 	}
-	if inRequire || !model.SafeName(name) {
-		return "", false, fmt.Errorf("missing or invalid module path in go.mod")
+	if group || !model.SafeName(m.name) {
+		return m, fmt.Errorf("missing or invalid module path in go.mod")
 	}
-	return name, dependencies, nil
+	return m, nil
 }
 
 // NativeInput may provide code outside the Go syntax tree.
@@ -167,7 +184,9 @@ func checkDirectives(set *token.FileSet, name string, f *ast.File, docs *docLayo
 				}
 				continue
 			}
-			if strings.HasPrefix(c, "//go:") ||
+			// Go trims whitespace after // in legacy constraints. Keep
+			// rejecting the reserved prefixes even on malformed lines.
+			if strings.HasPrefix(c, "//go:") || constraint.IsPlusBuild(c) ||
 				strings.HasPrefix(c, "// +build") || strings.HasPrefix(c, "//+build") {
 				return fmt.Errorf("%s: unsupported directive %s", name, c)
 			}
@@ -185,22 +204,29 @@ func ModuleMode(v View) string {
 }
 
 func validateFiles(v *View) error {
-	var need bool
-	var err error
-	v.Module, need, err = Module(v.Files["go.mod"].Data)
+	m, err := parseModule(v.Files["go.mod"].Data)
 	if err != nil {
 		return err
 	}
-	if need && ModuleMode(*v) != "-mod=vendor" {
+	v.Module, v.Language = m.name, m.language
+	fixed := ModuleMode(*v) == "-mod=vendor"
+	if len(m.versions) != 0 && !fixed {
 		return fmt.Errorf("fixed dependencies need vendor/modules.txt")
 	}
 	for _, name := range model.Keys(v.Files) {
-		if path.Base(name) == "go.mod" && name != "go.mod" {
+		switch {
+		case path.Base(name) == "go.mod" && name != "go.mod":
 			return fmt.Errorf("%s: nested go.mod", name)
-		}
-		if path.Base(name) == "go.work" {
+		case path.Base(name) == "go.work":
 			return fmt.Errorf("%s: go.work is not supported", name)
+		case strings.Contains(name, "/vendor/") && (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "/vendor/modules.txt")):
+			return fmt.Errorf("%s: nested vendor input", name)
+		case !fixed && strings.HasPrefix(name, "vendor/") && strings.HasSuffix(name, ".go"):
+			return fmt.Errorf("%s: vendor source needs a fixed manifest", name)
 		}
 	}
-	return nil
+	if fixed {
+		v.Dependencies, err = v.fixedPackages(m.versions)
+	}
+	return err
 }

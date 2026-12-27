@@ -112,7 +112,7 @@ func (f *goFile) guarded(p *graph.Position, port boundary.Port, sig signature, a
 }
 
 func (g *guardedCall) invoke(call string) {
-	trace := g.trace != nil && g.port.Dir == "give"
+	trace := g.trace.tracing() && g.port.Dir == "give"
 	if trace {
 		g.debugStart(g.port, g.args, g.attempt)
 	}
@@ -128,10 +128,14 @@ func ruleLabel(h graph.Hook) string {
 }
 
 func (g *guardedCall) event(h graph.Hook, reason string) {
-	if g.trace != nil {
+	if g.trace.tracing() {
 		g.line("beDebugRule(%s,%q)", debugRule(h, g.attempt), reason)
 	} else if h.ProbeAt != nil {
-		probe := g.use(path.Join(g.module, h.ProbeAt.Dir))
+		pkg := path.Join(g.module, h.ProbeAt.Dir)
+		if g.trace != nil {
+			g.trace.projection(pkg, "Observe")
+		}
+		probe := g.use(pkg)
 		g.line("%s.Observe(%s,%q,%q)", probe, g.attempt, ruleLabel(h), reason)
 	}
 }
@@ -173,7 +177,7 @@ func (g *guardedCall) minimum(h graph.Hook) error {
 	}
 	msg := ruleLabel(h) + " minimum %d, got %d"
 	why := fmt.Sprintf("%s.Errorf(%q,%d,%s)", g.use("fmt"), msg, h.Want, expr)
-	if g.trace == nil {
+	if !g.trace.tracing() {
 		g.line("if %s < %d {%s}", expr, h.Want, returned(rejected, why))
 	} else {
 		g.line("if beDebugRejected(%s,%s,%d,%s < %d) {%s}", debugRule(h, g.attempt), expr, h.Want, expr, h.Want, returned(rejected, why))
@@ -224,7 +228,7 @@ func (g *guardedCall) respond(h graph.Hook, outermost bool) error {
 		g.event(h, "on_failure")
 		return nil
 	case "cause/1":
-		if g.trace != nil {
+		if g.trace.tracing() {
 			g.event(h, "wrap")
 		}
 		g.line("err=%s.Errorf(%q,err)", g.use("fmt"), ruleLabel(h)+": %w")
@@ -267,13 +271,13 @@ func (g *guardedCall) recoverFrom(h graph.Hook) {
 	result := names("cached", len(g.values))
 	g.line("%s:=%s(%s)", strings.Join(append(slices.Clone(result), "problem"), ","), provider, strings.Join(g.args, ","))
 	g.line("if problem==nil{")
-	if g.trace != nil {
+	if g.trace.tracing() {
 		g.event(h, "recovered")
 	}
 	g.markReplacement()
 	g.line("%s=%s", strings.Join(append(slices.Clone(g.values), "err"), ","), strings.Join(append(result, "nil"), ","))
 	g.line("}else{")
-	if g.trace != nil {
+	if g.trace.tracing() {
 		g.event(h, "recovery-failed")
 	}
 	g.line("err=%s.Join(err,%s.Errorf(%q,problem))", g.use("errors"), g.use("fmt"), ruleLabel(h)+": %w")

@@ -16,7 +16,7 @@ BubbleEngine separates **Bubble identity** (`id`), **immutable version** (`id@sh
    - `publish` does NOT advance the selected version.
    - `be test --at SLOT --quick` is local feedback only; run full-root verification before adopting/merging.
    - `observations` are optional performance telemetry—never proof or admission criteria.
-   - Draft protocols (`03` language adapter, `04` OS isolation) and rule-level conformance (`scope: "rule-level-conformance"`) are NOT kernel-enforced OS sandboxes.
+   - Protocol 03 v1 covers Go-owned ports and independently reviewed worker kits. Verify each claimed language and platform. Protocol 04 remains a draft with rule-level checks only.
 5. **Check withdrawals, losses, and placement rules explicitly**: If a preview lists `lost` or `withdrawals`, stop and surface them to the contract owner. `withdrawDigest` never substitutes for explicitly resolving `lost` consumer requirements. Move directories, relocate slots, edit logical targets, or rewire links only through `be plan --move / --relocate / --target / --link / --portable` and `be change --preview`, verifying unchanged child references (`sources`), projected checkout bytes (`files`), and `publicChanges`. Place production static assets under `assets/` (preferring `//go:embed`) and test fixtures under `testdata/`; never embed across component boundaries or embed `testdata/` from production code.
 6. **Keep secrets and raw workspace state out of Git**: Never commit `.bubble` working libraries, identity files (`BE_IDENTITY`), caches, or unredacted raw logs.
 
@@ -39,7 +39,7 @@ BubbleEngine separates **Bubble identity** (`id`), **immutable version** (`id@sh
    - After adoption is confirmed, run `be test --force`, `be export <new-dir>`, `be snapshot <new.bubble>`.
    - In the exported directory run native `go build ./...`, `go vet ./...`, `go test -count=1 ./...`.
    - Sync verified diffs + matching `roots/*.bubble` back to the Git checkout and verify with `atlas <view> --checkout <dir>`.
-   - When changing `engine/internal/emit`, review both single- and dual-entry outputs in `examples/scripts/python_rates/` before touching `reviewed.json`.
+   - When changing `engine/internal/emit`, review both single- and dual-entry outputs in `examples/scripts/python_rates/` and the gate and wrappers in `examples/scripts/release_batch/` before touching either consumer inventory.
 
 ## Reading CLI JSON Receipts Honestly
 

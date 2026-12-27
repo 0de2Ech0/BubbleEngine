@@ -94,10 +94,28 @@ def rate_calls(work, tool):
     return len(cases)
 
 
+def measurements(work, tool, shop):
+    before = contents(shop)
+    args = ["debug", "--bench", "--at", "north.Quote", "--args", "[100]", "--stub", "Rate=[8]"]
+    for mode, expected in [("full", 8), ("raw", 8), ("wrong", 7)]:
+        folder = work / ("bench-" + mode)
+        opts = ["--raw"] if mode == "raw" else []
+        data = be(tool, shop, *args, "--out", folder, "--expect", json.dumps([expected]), *opts)
+        require(data["benchmark"] and data["advisory"] and "verification" not in data, "invalid benchmark")
+        code = (folder / "north/zz_bed.go").read_text("utf8")
+        require(("minimum" in code) == (mode != "raw") and "beDebugStart(" not in code,
+                "relay or trace mismatch")
+        command = data["command"]
+        log = run(folder, *command[:-1], "-benchtime=10x", command[-1], expect=int(mode == "wrong"))
+        require(("unexpected benchmark result" if mode == "wrong" else "allocs/op") in log, log)
+    require(contents(shop) == before, "measurement modified a repository")
+
+
 def draft_watches(work, tool):
     project = work / "diagnostic-shop"
     project.mkdir()
     be(tool, project, "init", ROOT / "examples/projects/shipping/bubble.json")
+    measurements(work, tool, project)
     source = project / "north/shipping.go"
     original = source.read_bytes()
     line = b"\treturn Rate(amount)"

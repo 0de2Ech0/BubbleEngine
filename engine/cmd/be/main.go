@@ -17,35 +17,49 @@ import (
 )
 
 const banner = "BubbleEngine"
-const release = "0.7.0-dev"
+const release = "0.7.0-beta"
 
 const usage = `BubbleEngine · Go
   be --human COMMAND ...     中文摘要，默认输出 JSON。试试 be --human status --files
-  be target --snapshot FILE --for OS/ARCH [--before FILE] [--test | --build SLOT --out NEW_DIRECTORY]
+
+Start · 任选一个入口
+  be open FILE               expand a verified snapshot in an empty directory
   be import SOURCE --id NAME [--portable] --preview | --expect DIGEST
   be init RECIPE             create a project in an empty directory
-  be derive SLOT NEW_ID      publish a fork at an open position
-  be replace SLOT REF        select a provider at an open position
-  be mount SLOT SNAPSHOT     pin a standalone Go library in a composite
+
+Daily · 核对工作树，验证草稿，预览后发布和采用
+  be status [--files]        show root, release count and optional file changes
+  be test [--force] [--at SLOT [--quick]] [--internal | --external]
+          [--draft SLOT ...] [--tree] [--add SLOT:FILE ...] [--timeout 30s]
+          --quick selects related helpers only at a non-root site. Build remains project-wide.
+  be publish SLOT... [--preview] [--tree]   test and release without adoption
+  be adopt SLOT=REF... [--preview]    verify and select together
+  be export DIRECTORY        deliver native sources to a new directory
+  be snapshot FILE [REF]     save the reachable assets for a new workspace
+  Replace REF with the full reference returned by publication. Repeat without --preview to apply.
+
+Inspect · 查看位置和来源
   be version                 identify the executable and snapshot format
   be inspect [SLOT]          show one position, its connections and checks
   be where FILE              locate a source or generated path
   be releases [ID]           list fixed versions, batches and active positions
-  be status [--files]        show root, release count and optional file changes
   be read SLOT               preview the edited files of one position
-  be publish SLOT... [--preview] [--tree]   test and release without adoption
+  be graph                   inspect production and test dependencies
+  be view [--plan FILE | --from REF --to REF] [--out FILE]
+  be view --snapshot FILE [--before FILE] [--out FILE]
+  be history                 list successful actions
+
+Changes · 更改组件、要求与布局
   be publish SLOT... [--add SLOT:FILE ...]
   be publish SLOT [--from RECIPE | --snapshot FILE]
   be publish . --portable [--preview]   package the selected project without drafts
-  be adopt SLOT=REF... [--preview]    verify and select together
-  be graph                   inspect production and test dependencies
-  be explain [--at SLOT [--quick]] [--draft SLOT | --from REF | --plan FILE]
-             [--limit KIND] [--test-limit KIND]   read-only forecast, input deltas and rule owners
-  be debug (--at SLOT.GIVE | --func SLOT.NAME) [--raw] [--draft SLOT]
-           [--args JSON_ARRAY] [--stub NAME=JSON ...] [--out NEW_DIR] [--run [--timeout 45s]]
-           Native diagnostic only. Use --run only with trusted code. No test evidence.
-  be view [--plan FILE | --from REF --to REF] [--out FILE]
-  be view --snapshot FILE [--before FILE] [--out FILE]
+  be test --draft SLOT --from RECIPE    check one unpublished replacement
+  be test --draft . --portable          check packing of the whole selected root
+  be derive SLOT NEW_ID      publish a fork at an open position
+  be replace SLOT REF        select a provider at an open position
+  be mount SLOT SNAPSHOT     pin a standalone Go library in a composite
+  publish, adopt, derive, replace, mount, bind, unbind and adopt-check
+  also accept --preview, --force and --timeout DURATION
   be plan [--from FILE] --slot NAME=SOURCE | --select SLOT=REF | --copy OWNER:ID=TARGET:ID --out FILE
   be plan --bind OWNER=FILE | --update OWNER=FILE | --unbind OWNER=ID --out FILE
   be plan --move SLOT=DIR | --relocate OLD=NEW[:DIR] --out FILE
@@ -58,24 +72,18 @@ const usage = `BubbleEngine · Go
   be adopt-check SLOT ID REF update a custom binding owned at SLOT
   be bind SLOT RULE.json     add a guarantee at its owner
   be unbind SLOT ID          withdraw a named guarantee
-  be test --draft SLOT --from RECIPE    check one unpublished replacement
-  be test --draft . --portable          check packing of the whole selected root
-  be test [--force] [--at SLOT [--quick]] [--internal | --external]
-          [--draft SLOT ...] [--tree] [--add SLOT:FILE ...] [--timeout 30s]
-          --quick selects related helpers only at a non-root site. Build remains project-wide.
-  publish, adopt, derive, replace, mount, bind, unbind and adopt-check
-  also accept --preview, --force and --timeout DURATION
-  be export DIRECTORY        deliver native sources to a new directory
-  be snapshot FILE [REF]     save the reachable assets for a new workspace
-  be open FILE               expand a verified snapshot in an empty directory
-  be backup FILE | --preview    full private history, work files and records
-  be archive FILE [--sha256 DIGEST]   inspect without running project code
-  be restore FILE NEW_DIR --sha256 DIGEST [--owner NAME NEW_PROFILE]
-  be baseline OUT (--all | --empty | --have REF ...)   list verified releases
-  be bundle BASE --target REF (--all | --allow REF ...) [--history FIRST:LAST]
-            [--out NEW_FILE --confirm DIGEST]   preview by default
-  be receive BASE FILE [--from SOURCE --sha256 SHA256 [--confirm DIGEST]]
-  be deliveries              list local receipts and separate source branches
+
+Diagnostics · 解释、隔离调试与跨平台检查
+  be explain [--at SLOT [--quick]] [--draft SLOT | --from REF | --plan FILE]
+             [--limit KIND] [--test-limit KIND]   read-only forecast, input deltas and rule owners
+  be debug (--at SLOT.GIVE | --func SLOT.NAME) [--raw] [--draft SLOT]
+           [--args JSON_ARRAY] [--stub NAME=JSON ...] [--out NEW_DIR] [--run [--timeout 45s]]
+           [--bench --expect JSON --out NEW_DIR]   native Go benchmark, incompatible with --run
+           Native diagnostic only. Use --run only with trusted code. No test evidence.
+  be target --snapshot FILE --for OS/ARCH [--before FILE] [--test | --build SLOT --out NEW_DIRECTORY]
+
+Team · 授权与独立审阅
+  be team                    show members and scopes for BE_IDENTITY
   be team init OWNER PROFILE
   be team grant PERSON TASK SLOT PROFILE [--review] [--limit pure|read|report|unknown] [--test-limit pure|read|report|unknown]
   be team narrow PERSON SLOT [--limit KIND] [--test-limit KIND] | be team revoke PERSON
@@ -84,10 +92,18 @@ const usage = `BubbleEngine · Go
   be proposal STAGE          show a staged diff
   be review STAGE [--publish]  independently verify, optionally publish without adoption
   be apply STAGE             finalize a reviewed candidate
-  be team                    show members and scopes for BE_IDENTITY
+
+Offline · 备份、交换与恢复
+  be backup FILE | --preview    full private history, work files and records
+  be archive FILE [--sha256 DIGEST]   inspect without running project code
+  be restore FILE NEW_DIR --sha256 DIGEST [--owner NAME NEW_PROFILE]
+  be baseline OUT (--all | --empty | --have REF ...)   list verified releases
+  be bundle BASE --target REF (--all | --allow REF ...) [--history FIRST:LAST]
+            [--out NEW_FILE --confirm DIGEST]   preview by default
+  be receive BASE FILE [--from SOURCE --sha256 SHA256 [--confirm DIGEST]]
+  be deliveries              list local receipts and separate source branches
   be recover                 complete an interrupted checkout
   be repair-docs --preview | --expect DIGEST   create only missing generated documents
-  be history                 list successful actions
 `
 
 type reply struct {

@@ -1,0 +1,11 @@
+[package]
+name = "release-batch"
+edition = "2021"
+version = "1.0.0"
+
+[[bin]]
+name = "release-batch"
+path = "be:entry"
+
+[dependencies]
+semver = { version = "=1.0.26", path = "semver-1.0.26" }

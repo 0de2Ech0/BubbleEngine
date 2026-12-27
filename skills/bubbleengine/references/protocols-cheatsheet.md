@@ -41,7 +41,7 @@ Run `python -B -X utf8 ci/conformance/run.py <unused-out-dir> [--with-python-rat
 | --- | --- | --- | --- |
 | 01 | Read-only view (`be view` v1) & `observations` | Shipped baseline (v1) | `p1_receipt` |
 | 02 | Validators, observers, three-phase contracts & arch rules v1 | Shipped baseline (v1) | `p2_contracts` |
-| 03 | Language adapter, entry inventory closure (`*_doc.md` placement) & Go position-independent packaging (`portable.py`) | Draft reference (Python `south.Rate` & Go `targets`/`be:`) | `p3_language` |
+| 03 | Go-owned ports, entry inventories, fixed dependencies and location-independent projection | v1 common semantics. Verify each language capability separately | `p3_language` with optional `--rates`, `--refusals`, `--batch` |
 | 04 | Platform isolation verification & delegation matrix | Draft interface (rule-level only in repo) | `p4_isolation` |
 
 ## Generated Docs (`*_doc.md`)
