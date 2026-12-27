@@ -2,9 +2,9 @@
 
 English · [简体中文](README.zh-CN.md) · [![Technical report DOI 10.5281/zenodo.25605980](https://zenodo.org/badge/DOI/10.5281/zenodo.25605980.svg)](https://doi.org/10.5281/zenodo.25605980)
 
-**Exploring a new software engineering paradigm for AI-assisted programming**
+**Let AI make bold changes to your code. Let your project remember what must keep working.**
 
-BubbleEngine (BE) is a local development tool. Compose code around behaviors, pin versions at individual use sites and let consumers keep their own acceptance criteria. Go is currently the native first-class language with standalone exports; [Protocol 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md) also demonstrates Go-owned ports backed by external Python, TypeScript and Rust workers.
+BubbleEngine (BE) is a local development tool. A component’s callers keep their own contracts and tests for the behavior they rely on. When someone replaces the implementation, BE checks those requirements before the change takes effect.
 
 > **Every test passes. Who spots the test nobody wrote?**
 
@@ -16,7 +16,7 @@ In this example, the shop adopts a [coverage rule](examples/scripts/refunds.json
 
 ## Key capabilities
 
-`0.7.0-beta` freezes the kernel around a compact, offline-verifiable workflow for composition, isolation, debugging and human–AI collaboration:
+The kernel is frozen as of `0.7.0-beta`. BE supports Go natively and exports standalone projects. Our examples use [Protocol 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md) to connect Python, TypeScript and Rust implementations through Go ports.
 
 - **Behavior composition, per-site pinning and consumer-owned contracts.** A **Bubble** is a unit of behavior you can verify, publish and replace independently (written in Go or composed from smaller Bubbles). Exported Go projects ship with generated tests, runtime checks and read-only `*_doc.md`, building and running with no BE runtime.
 - **Position-independent packaging (`be:` logical imports).** Move directories or rewire links (`be plan --move` / `--link`) without editing or rehashing unchanged child components. BE projects native Go imports per site and generates read-only `*_doc.md` (switching to `be_docs/` when needed to avoid collisions or embedded resources).
@@ -110,15 +110,17 @@ The [shipping exercise](examples/projects/shipping/) is the single source of tru
 
 ## Open BE with BE & Agent Skill
 
-**Inspect BE itself (and its three plugins):** the source archive bundles four public Snapshot `format: 2` roots under `roots/` (`engine-0.6.bubble`, `atlas.bubble`, `clean.bubble`, `guard.bubble`; no private `.bubble/` work database, identities or cached approvals). Expand any of them in an empty directory:
+The release source archive includes four public snapshots (format `2`) under `roots/` for the engine and its plugins (`engine-0.6.bubble`, `atlas.bubble`, `clean.bubble` and `guard.bubble`). They exclude the private `.bubble/` database, identities and prior verification results.
+
+After extracting the archive, run these commands from the parent of `BubbleEngine-0.7.0-beta/` with `be` and, optionally, `atlas` on your `PATH`. The view and HTML files go outside the new workspace.
 
 ```sh
 mkdir be-engine-work && cd be-engine-work
 be open ../BubbleEngine-0.7.0-beta/roots/engine-0.6.bubble
 be --human inspect
 # Optional: render a read-only architecture view with Atlas
-be view --out engine-view.json
-atlas engine-view.json --checkout . --out engine.html
+be view --out ../engine-view.json
+atlas ../engine-view.json --checkout . --html ../engine.html
 ```
 
 **Use BE with a Coding Agent:** load the [official Agent Skill](skills/bubbleengine/SKILL.md) (architect/developer workflows and protocol cheatsheet) so your assistant collaborates inside BE’s contract boundaries.

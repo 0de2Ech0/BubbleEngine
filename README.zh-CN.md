@@ -2,9 +2,9 @@
 
 简体中文 · [English](README.md) · [![技术报告 DOI 10.5281/zenodo.25605980](https://zenodo.org/badge/DOI/10.5281/zenodo.25605980.svg)](https://doi.org/10.5281/zenodo.25605980)
 
-**面向 AI 编程时代的软件工程新范式探索**
+**让 AI 可以大胆改代码，让项目自己记得哪些东西不能改坏。**
 
-BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码，为每个使用位置单独选版，让使用方保留自己的验收条件。当前以 Go 为原生一等语言，导出工程无需 BE 运行时即可独立运行；同时已通过[协议 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md)在参考示例中验证了由 Go 端口托管并接入 Python、TypeScript 与 Rust 实现。
+BubbleEngine（BE）是一款本地开发工具。你在使用组件的地方，用契约和测试写下它必须满足的要求。以后无论谁来替换实现，BE 都会在变更生效前检查这些要求。
 
 > **现有测试全都通过了。谁来发现少写了一项？**
 
@@ -16,7 +16,7 @@ BubbleEngine（BE）是一款本地开发工具。你可以按行为组合代码
 
 ## 核心能力
 
-当前 `0.7.0-beta` 已完成内核冻结，把“组合、边界、调试、验证与人机协作”收拢为一套可离线复核的工程基座：
+`0.7.0-beta` 已冻结内核。BE 原生支持 Go，导出的工程可独立运行。示例按照[协议 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md)通过 Go 端口接入了 Python、TypeScript 和 Rust 实现。
 
 - **行为组合、位置独立选版与使用方契约。** 一项可独立验证、发布和替换的行为就是一个 **Bubble**（可由 Go 代码实现，也可由更小的 Bubble 连接而成）。导出后的 Go 工程自带生成测试、运行期检查和只读 `*_doc.md`，脱离 BE 也可原生构建运行。
 - **位置无关封装（`be:` 逻辑导入）。** 用 `be plan --move` / `--link` 调整目录或重接线时，未编辑子组件的源码一字不改、内容哈希严格不变；BE 按使用位置还原 Go 导入并生成只读 `*_doc.md`（冲突或嵌入资源撞名时自动切至 `be_docs/`）。
@@ -98,15 +98,17 @@ cd ../be-try
 
 ## 用 BE 打开 BE 自身与接入 AI 助手
 
-**用 BE 拆解 BE 自身（及三款插件）：** 源码包 `roots/` 目录内置了 4 份公开的 Snapshot `format: 2` 快照（`engine-0.6.bubble`、`atlas.bubble`、`clean.bubble`、`guard.bubble`；不含私有 `.bubble/` 工作库、身份资料或历史通过结论）。在任意空目录展开即可查看结构并原生开发：
+发行源码包的 `roots/` 目录包含引擎和三款插件的公开快照（`engine-0.6.bubble`、`atlas.bubble`、`clean.bubble`、`guard.bubble`，格式为 `2`）。快照不含私有 `.bubble/` 工作库、身份资料或历史验证结论。
+
+解压源码包后，从 `BubbleEngine-0.7.0-beta/` 的上一级目录运行以下命令。确保 `be` 和可选的 `atlas` 在 `PATH` 中。视图和 HTML 文件会写到新工作库之外。
 
 ```sh
 mkdir be-engine-work && cd be-engine-work
 be open ../BubbleEngine-0.7.0-beta/roots/engine-0.6.bubble
 be --human inspect
 # 可选：用 Atlas 生成只读架构视图
-be view --out engine-view.json
-atlas engine-view.json --checkout . --out engine.html
+be view --out ../engine-view.json
+atlas ../engine-view.json --checkout . --html ../engine.html
 ```
 
 **配合 AI 编程助手使用：** 仓库内置了[官方 Agent Skill](skills/bubbleengine/SKILL.md)（架构师与受限开发者工作流及协议速查），可直接挂载到日常使用的 Coding Agent 中，让助手按 BE 契约围栏协作。
