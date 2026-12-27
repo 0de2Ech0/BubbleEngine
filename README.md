@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md) · [![Technical report DOI 10.5281/ze
 
 **Exploring a new software engineering paradigm for AI-assisted programming**
 
-BubbleEngine (BE) is a local development tool. Compose code around behaviors, pin versions at individual use sites and let consumers keep their own acceptance criteria. The current release exports standalone Go projects.
+BubbleEngine (BE) is a local development tool. Compose code around behaviors, pin versions at individual use sites and let consumers keep their own acceptance criteria. Go is currently the native first-class language with standalone exports; [Protocol 03 v1](docs/协议/03-语言适配器与入口覆盖协议.md) also demonstrates Go-owned ports backed by external Python, TypeScript and Rust workers.
 
 > **Every test passes. Who spots the test nobody wrote?**
 

@@ -6,6 +6,8 @@
 
 第一次练习可从[快速上手](docs/快速上手.md)开始。遇到困难时，记下正在做什么、第一条遇阻的命令、预期结果和最有帮助的一句输出即可。反馈完全自愿，可以跳过任一问题，停在第一步也有帮助；无需注册账号、提交截图、完整日志或私有工程。请删去个人目录、访问凭据和真实业务内容。公开的 [GitHub Issues](https://github.com/0de2Ech0/BubbleEngine/issues) 请避免透露练习的解法、具体结果或完整操作过程。
 
+> **首试环境提示**：当前已验证基线为 Windows/Linux `amd64` 下的 `Go 1.27.5+`（欢迎协助验证 macOS）。第三方 Go 依赖当前支持保守的单模块 `vendor/` 子集（见 [使用第三方包](engine/docs/checks.md#使用第三方包)），首次试用建议先从随仓示例或小型 Go 模块开始，再尝试接入大型存量仓库。
+
 如果你愿意顺手分享双区运费练习的体验（可在查看参考前保留自己的第一次判断），可按下面几条简短说明通过邮件私下发送至 [xyatyan@gmail.com](mailto:xyatyan@gmail.com)：
 
 - 本次进展（独立完成 / 看提示后完成 / 看参考后完成 / 未完成）、平台、Go 版本，以及 `be version` 中的版本和程序摘要。可附源码提交号或压缩包摘要。
@@ -48,7 +50,7 @@
 | --- | --- |
 | **macOS 宿主验证与维护** | 当前维护者暂无 Mac 实机，不便验证文件锁、导出、中断恢复与构建差异，非常欢迎有设备的开发者协助实测与维护 |
 | **存量工程渐进治理** | 协助大型既有工程迁入时的存量问题冻结、新增违规拦截与复发跟踪 |
-| **多语言适配器与传输桥** | 以[费率](examples/scripts/python_rates/README.md)和[批量版本检查](examples/scripts/release_batch/README.md)为对照，扩展语言与传输方案。按[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md)声明并实测可支持的能力 |
+| **多语言适配器与传输桥** | **现即可做（协议 03 v1）**：以[费率](examples/scripts/python_rates/README.md)和[批量版本检查](examples/scripts/release_batch/README.md)为对照，在 Go 端口后通过外置适配器扩展 Python / TypeScript / Rust / Java / C++ 等语言实现与传输方案，按[协议 03](docs/协议/03-语言适配器与入口覆盖协议.md)声明并实测入口覆盖与反例。**后续演进（纯非 Go 一等语言）**：待收集真实跨语言反馈后，在下一大版本（`v0.8+`）规划面向纯非 Go 工程的外部语言 Driver 协议（`scan` / `project` / `analyze` / `verify` / `debug`） |
 | **领域验证器与三相策略包** | 金融幂等与精度、安全审计、可观测性观察器、熔断限流等可复用的契约资产 |
 | **固定边界自动化与 AI/RSI 工具** | 消费 `be view`、`be test --at SLOT --quick` 与 `observations` 的外围优化器、反例生成器与 Coding Agent 集成（外围工具不具备自动采用权限） |
 | **平台级沙箱与部署运行时** | Linux seccomp / Landlock / eBPF、容器/微虚机、macOS Sandbox、Windows AppContainer、WASM 及微服务部署工具 |
